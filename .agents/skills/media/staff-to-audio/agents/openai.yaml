@@ -1,0 +1,4 @@
+interface:
+  display_name: "Staff to Audio"
+  short_description: "Verified score-to-audio rendering."
+  default_prompt: "Use $staff-to-audio to convert this score into verified WAV/MIDI output with a measure-by-measure transcription."

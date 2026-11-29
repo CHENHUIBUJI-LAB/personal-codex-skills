@@ -1,0 +1,4 @@
+interface:
+  display_name: "摄影学习手册"
+  short_description: "把摄影作品拆解为构图、机位、布光、实测配色与可执行的复拍练习"
+  default_prompt: "使用 $photo-study-handbook 分析我提供的摄影作品，制作带原图标注、布光示意和复拍练习的中文学习手册。"

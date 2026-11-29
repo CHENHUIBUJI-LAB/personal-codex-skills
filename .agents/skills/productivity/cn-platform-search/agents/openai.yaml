@@ -1,0 +1,4 @@
+interface:
+  display_name: "国内平台搜索"
+  short_description: "检索国内论坛、社交平台与商品评价，整合浏览器和小红书只读工具并核对原始证据"
+  default_prompt: "请用 $cn-platform-search 搜索国内论坛和平台的真实讨论，核对原帖与评论，并说明证据和访问限制。"

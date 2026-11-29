@@ -1,0 +1,6 @@
+interface:
+  display_name: "重返未来1999 M9A ADB"
+  short_description: "通过 M9A 的 ADB 设备识别并操作重返未来1999"
+  default_prompt: "使用 $reverse1999-m9a-adb 通过 M9A 的 ADB 设备处理隙中仙境专长刷新。"
+policy:
+  allow_implicit_invocation: true

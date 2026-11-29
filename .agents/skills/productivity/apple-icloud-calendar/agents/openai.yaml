@@ -1,0 +1,7 @@
+interface:
+  display_name: "Apple iCloud 日历"
+  short_description: "iCloud 日历连接、写入、校正、验证及行程信息核查"
+  default_prompt: "使用 $apple-icloud-calendar 将日程可靠写入 Apple 日历并完成回读验证。"
+
+policy:
+  allow_implicit_invocation: true

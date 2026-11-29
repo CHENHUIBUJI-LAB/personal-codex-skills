@@ -1,0 +1,7 @@
+interface:
+  display_name: "准备汇报ppt"
+  short_description: "沿用复旦模板与个人组会风格，整理决策逻辑、样本表与科研图，保留手改并精修讲稿"
+  icon_large: "./assets/preview.png"
+  default_prompt: "请使用 $artifact-template-prepare-report-ppt，按我的组会风格处理这次汇报，结合实际工作与方案取舍组织图表，沿用当前模板并保留手改内容，完成我指定的制作或讲稿修改。"
+policy:
+  allow_implicit_invocation: true
