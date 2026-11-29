@@ -46,6 +46,25 @@ function ConvertTo-StringArray {
     return @($Value | ForEach-Object { [string]$_ })
 }
 
+function Get-OptionalPropertyValue {
+    param(
+        [object]$Object,
+        [string]$PropertyName,
+        $Default = $null
+    )
+
+    if ($null -eq $Object) {
+        return $Default
+    }
+
+    $property = $Object.PSObject.Properties[$PropertyName]
+    if ($null -eq $property) {
+        return $Default
+    }
+
+    return $property.Value
+}
+
 function Parse-KeyValuePairs {
     param([string[]]$Pairs)
 
@@ -99,21 +118,27 @@ if (-not (Test-Path -LiteralPath $Profile)) {
 
 $profileData = Get-Content -LiteralPath $Profile -Raw | ConvertFrom-Json
 
-if ([string]::IsNullOrWhiteSpace([string]$profileData.sshTarget)) {
+$sshTarget = [string](Get-OptionalPropertyValue -Object $profileData -PropertyName "sshTarget")
+if ([string]::IsNullOrWhiteSpace($sshTarget)) {
     throw "Profile is missing sshTarget."
 }
 
-if ([string]::IsNullOrWhiteSpace([string]$profileData.remoteWorkdir)) {
+$remoteWorkdir = [string](Get-OptionalPropertyValue -Object $profileData -PropertyName "remoteWorkdir")
+if ([string]::IsNullOrWhiteSpace($remoteWorkdir)) {
     throw "Profile is missing remoteWorkdir."
 }
 
-$profileName = if ([string]::IsNullOrWhiteSpace([string]$profileData.profileName)) { [System.IO.Path]::GetFileNameWithoutExtension($Profile) } else { [string]$profileData.profileName }
-$remoteShell = if ([string]::IsNullOrWhiteSpace([string]$profileData.remoteShell)) { "bash" } else { [string]$profileData.remoteShell }
-$sshOptions = ConvertTo-StringArray $profileData.sshOptions
-$preCommands = ConvertTo-StringArray $profileData.preCommands
+$profileNameValue = [string](Get-OptionalPropertyValue -Object $profileData -PropertyName "profileName")
+$profileName = if ([string]::IsNullOrWhiteSpace($profileNameValue)) { [System.IO.Path]::GetFileNameWithoutExtension($Profile) } else { $profileNameValue }
+$remoteShellValue = [string](Get-OptionalPropertyValue -Object $profileData -PropertyName "remoteShell")
+$remoteShell = if ([string]::IsNullOrWhiteSpace($remoteShellValue)) { "bash" } else { $remoteShellValue }
+$sshOptions = ConvertTo-StringArray (Get-OptionalPropertyValue -Object $profileData -PropertyName "sshOptions")
+$preCommands = ConvertTo-StringArray (Get-OptionalPropertyValue -Object $profileData -PropertyName "preCommands")
 $activateCommand = ""
-if ($null -ne $profileData.environment -and -not [string]::IsNullOrWhiteSpace([string]$profileData.environment.activate)) {
-    $activateCommand = [string]$profileData.environment.activate
+$environmentConfig = Get-OptionalPropertyValue -Object $profileData -PropertyName "environment"
+$environmentActivate = [string](Get-OptionalPropertyValue -Object $environmentConfig -PropertyName "activate")
+if (-not [string]::IsNullOrWhiteSpace($environmentActivate)) {
+    $activateCommand = $environmentActivate
 }
 
 $scriptParts = New-Object System.Collections.Generic.List[string]
@@ -126,7 +151,7 @@ foreach ($line in $preCommands) {
 }
 
 if (-not $SkipWorkdir) {
-    $scriptParts.Add("cd $(ConvertTo-BashSingleQuoted ([string]$profileData.remoteWorkdir))")
+    $scriptParts.Add("cd $(ConvertTo-BashSingleQuoted $remoteWorkdir)")
 }
 
 if (-not $SkipEnvironment -and -not [string]::IsNullOrWhiteSpace($activateCommand)) {
@@ -139,13 +164,16 @@ $joinedScriptWithHeader = "#!/bin/bash`n" + $joinedScript + "`n"
 
 $template = "$remoteShell -lc {command_quoted}"
 $resourceDefaults = [ordered]@{}
-if ($null -ne $profileData.resource) {
-    if (-not [string]::IsNullOrWhiteSpace([string]$profileData.resource.template)) {
-        $template = [string]$profileData.resource.template
+$resourceConfig = Get-OptionalPropertyValue -Object $profileData -PropertyName "resource"
+if ($null -ne $resourceConfig) {
+    $resourceTemplate = [string](Get-OptionalPropertyValue -Object $resourceConfig -PropertyName "template")
+    if (-not [string]::IsNullOrWhiteSpace($resourceTemplate)) {
+        $template = $resourceTemplate
     }
 
-    if ($null -ne $profileData.resource.defaults) {
-        $profileData.resource.defaults.PSObject.Properties | ForEach-Object {
+    $resourceDefaultsConfig = Get-OptionalPropertyValue -Object $resourceConfig -PropertyName "defaults"
+    if ($null -ne $resourceDefaultsConfig) {
+        $resourceDefaultsConfig.PSObject.Properties | ForEach-Object {
             $resourceDefaults[$_.Name] = [string]$_.Value
         }
     }
@@ -173,8 +201,8 @@ $templateValues["command"] = $joinedScript
 $templateValues["command_quoted"] = ConvertTo-BashSingleQuoted $joinedScript
 $templateValues["script"] = $joinedScriptWithHeader
 $templateValues["script_quoted"] = ConvertTo-BashSingleQuoted $joinedScriptWithHeader
-$templateValues["workdir"] = [string]$profileData.remoteWorkdir
-$templateValues["workdir_quoted"] = ConvertTo-BashSingleQuoted ([string]$profileData.remoteWorkdir)
+$templateValues["workdir"] = $remoteWorkdir
+$templateValues["workdir_quoted"] = ConvertTo-BashSingleQuoted $remoteWorkdir
 $templateValues["profile"] = $profileName
 $templateValues["profile_quoted"] = ConvertTo-BashSingleQuoted $profileName
 
@@ -182,18 +210,18 @@ $remoteCommand = Expand-Template -Template $template -Values $templateValues
 
 $sshArgs = @()
 $sshArgs += $sshOptions
-$sshArgs += [string]$profileData.sshTarget
+$sshArgs += $sshTarget
 $sshArgs += $remoteCommand
 
 if ($DryRun) {
     Write-Output ("Profile: " + $profileName)
-    Write-Output ("SSH target: " + [string]$profileData.sshTarget)
+    Write-Output ("SSH target: " + $sshTarget)
     Write-Output ("Remote command: " + $remoteCommand)
     exit 0
 }
 
 Write-Output ("[remote-cluster-workflow] profile=" + $profileName)
-Write-Output ("[remote-cluster-workflow] target=" + [string]$profileData.sshTarget)
+Write-Output ("[remote-cluster-workflow] target=" + $sshTarget)
 
 & ssh @sshArgs
 exit $LASTEXITCODE

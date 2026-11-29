@@ -1,6 +1,6 @@
 ---
 name: chinese-original-writing
-description: Chinese source-grounded writing and revision workflow for essays, homework-style drafts, reports, reflections, application materials, and Chinese prose that should sound specific, natural, and attributable to the user's own thinking. Use when the user wants help drafting from notes, revising Chinese text, reducing generic AI-style phrasing, building evidence maps, improving personal voice, checking citations and claims, or iterating a Chinese manuscript for originality and readability. Do not use to bypass AI detectors, guarantee an "undetectable" result, or enable submission of work the user did not author.
+description: Chinese source-grounded writing and revision workflow for essays, reports, reflections, applications, and other Chinese prose that should sound specific, natural, and attributable to the user. Use for drafting from notes, evidence maps, originality and voice revision, citation and claim checks, and explicitly requested explainable AIGC-risk proxy reports. Do not use to bypass detectors, guarantee an "undetectable" result, treat proxy scores as authorship evidence, or submit work the user did not author.
 ---
 
 # Chinese Original Writing
@@ -12,6 +12,8 @@ Use this skill to help the user produce better Chinese writing from their own no
 Do not optimize against AI detectors, promise to pass GPTZero or any detector, or run a loop whose stopping condition is "AI not detected." Detectors are noisy classifiers and can create brittle editing incentives. If the user asks for detector evasion, redirect to an originality, attribution, and naturalness workflow.
 
 If the user provides an external detector result, acknowledge that the local scanner is not comparable to that detector. Do not call local scan output "passed" or "failed." Treat the detector result as a prompt to improve provenance, specificity, and authorial ownership.
+
+When the user explicitly asks for an AIGC-style risk report, the optional local proxy below may describe explainable writing signals and produce a calibrated report. Keep it separate from external detector results and never iterate edits toward a target score.
 
 ## Workflow
 
@@ -65,11 +67,22 @@ python scripts/zh_style_scan.py path/to/draft.txt
 Use the findings as editing prompts only. Do not treat the score as an AI-detection result.
 Even when the scanner returns zero findings, external detectors may still flag the text. In that case, use `Detector-Result Workflow` instead of repeating style-only rewrites.
 
+## Optional Formal-Risk Proxy
+
+Use the local proxy only when the user explicitly requests an AIGC-style risk report, PaperPass-like diagnostics, or a comparison of formal-writing signals:
+
+```bash
+python scripts/formal_aigc_score.py path/to/draft.docx --report risk-report.md --json-out risk-result.json
+```
+
+The proxy is a heuristic writing-control model informed by a small formal-writing calibration set. It is not PaperPass, GPTZero, a detector verdict, or evidence about authorship. Read [profiles and exclusions](references/aigc-proxy/profiles.md) to choose or check the document profile, [calibration notes](references/aigc-proxy/calibration.md) before interpreting scores, and [report fields](references/aigc-proxy/report_fields.md) for metric definitions. Keep length compliance separate, whitelist stable project terminology when it distorts repetition analysis, and use paragraph/sentence findings for bounded revisions rather than whole-document optimization.
+
 ## References
 
 - Read `references/writing-workflow.md` for the detailed drafting and revision procedure.
 - Read `references/style-checklist.md` when the user specifically asks to reduce "AI味", "AIGC痕迹", template language, or unnatural Chinese.
 - Read `references/detector-guidance.md` before using any AI-text detector or discussing detector results.
+- Read `references/aigc-proxy/profiles.md`, `calibration.md`, and `report_fields.md` under the same directory before running or explaining the optional formal-risk proxy.
 
 ## External Tools
 

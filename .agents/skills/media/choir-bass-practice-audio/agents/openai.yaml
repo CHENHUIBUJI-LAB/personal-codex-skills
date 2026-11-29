@@ -1,4 +1,0 @@
-interface:
-  display_name: "Choir Bass Practice Audio"
-  short_description: "Extract a choir BASS line and make verified practice audio"
-  default_prompt: "Use $choir-bass-practice-audio to identify the BASS line in my attached score and generate verified practice audio and MIDI."

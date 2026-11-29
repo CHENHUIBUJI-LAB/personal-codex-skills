@@ -41,3 +41,4 @@ Use this when a detector result conflicts with a clean local style scan:
 
 - Hello-SimpleAI/chatgpt-comparison-detection and AIGC_text_detector can be useful for research or local diagnostics if installed, but they should not be used as pass/fail gates.
 - Humanizer-zh and natural Chinese style protocols can provide useful style checklists, but their rules must be applied with context rather than blindly rewriting every sentence.
+- `scripts/formal_aigc_score.py` is an optional local formal-risk proxy calibrated from a small set of Chinese writing examples. Use it only when the user requests that diagnostic. Report it as a proxy with document-profile assumptions, keep length compliance separate, and use its paragraph/sentence findings to guide bounded revisions. Never treat the proxy score as a detector result or iterate until it reaches a chosen value.

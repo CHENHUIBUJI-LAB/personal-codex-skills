@@ -1,6 +1,0 @@
-interface:
-  display_name: "PaperPass AIGC Formal Writing"
-  short_description: "检测并校准中文正式写作 AIGC 风险"
-  default_prompt: "Use $paperpass-aigc-formal-writing to detect, report, score, and revise Chinese formal prose while preserving its appropriate register."
-policy:
-  allow_implicit_invocation: true

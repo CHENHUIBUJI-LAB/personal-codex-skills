@@ -13,7 +13,7 @@ Do not try to copy or modify Codex's private local session database. Prefer expl
 
 ## Workspace
 
-Run these examples from the directory containing this `SKILL.md`. Use `scripts/onedrive_handoff.py` with a working Python 3. On Windows, if `python` is a Store alias or unavailable, replace `python scripts/onedrive_handoff.py` with `powershell -ExecutionPolicy Bypass -File scripts/onedrive_handoff.ps1`. The launcher searches `CODEX_HANDOFF_PYTHON`, Codex's bundled runtime, then system Python.
+Run these examples from the directory containing this `SKILL.md`. On Windows, prefer `scripts/onedrive_handoff.ps1`; it searches `CODEX_HANDOFF_PYTHON`, Codex's bundled runtime, then system Python. Use `python scripts/onedrive_handoff.py` directly when a working Python 3 is already available.
 
 Root selection order:
 
@@ -27,7 +27,7 @@ Root selection order:
 Initialize or locate the workspace:
 
 ```powershell
-python scripts/onedrive_handoff.py init
+powershell -ExecutionPolicy Bypass -File scripts/onedrive_handoff.ps1 init
 ```
 
 The workspace layout is documented in `references/workspace-layout.md`.
@@ -45,7 +45,7 @@ When the user asks to sync, package, continue elsewhere, or leave a checkpoint:
 Example:
 
 ```powershell
-python scripts/onedrive_handoff.py create `
+powershell -ExecutionPolicy Bypass -File scripts/onedrive_handoff.ps1 create `
   --title "resume codex thread on lab PC" `
   --summary-file D:\path\to\handoff-draft.md `
   --cwd D:\codex `
@@ -63,8 +63,8 @@ On the receiving device:
 3. Run:
 
 ```powershell
-python scripts/onedrive_handoff.py list
-python scripts/onedrive_handoff.py show --latest
+powershell -ExecutionPolicy Bypass -File scripts/onedrive_handoff.ps1 list
+powershell -ExecutionPolicy Bypass -File scripts/onedrive_handoff.ps1 show --latest
 ```
 
 Read `handoff.md`, inspect any copied files under `files/`, and continue from the included resume prompt. Ask before applying copied files into a live repo unless the user explicitly requested restoration.
@@ -77,17 +77,17 @@ Maintain this skill in the personal Git repository. `codex-sync\skills\onedrive-
 
 ```powershell
 # Create folders and print the resolved workspace root
-python scripts/onedrive_handoff.py init
+powershell -ExecutionPolicy Bypass -File scripts/onedrive_handoff.ps1 init
 
 # Create a handoff bundle
-python scripts/onedrive_handoff.py create --title "short title" --summary "short summary"
+powershell -ExecutionPolicy Bypass -File scripts/onedrive_handoff.ps1 create --title "short title" --summary "short summary"
 
 # Include one or more files or small directories
-python scripts/onedrive_handoff.py create --title "checkpoint" --summary-file .\draft.md --include .\src --include .\notes.md
+powershell -ExecutionPolicy Bypass -File scripts/onedrive_handoff.ps1 create --title "checkpoint" --summary-file .\draft.md --include .\src --include .\notes.md
 
 # List recent handoffs
-python scripts/onedrive_handoff.py list
+powershell -ExecutionPolicy Bypass -File scripts/onedrive_handoff.ps1 list
 
 # Print the latest handoff.md
-python scripts/onedrive_handoff.py show --latest
+powershell -ExecutionPolicy Bypass -File scripts/onedrive_handoff.ps1 show --latest
 ```
