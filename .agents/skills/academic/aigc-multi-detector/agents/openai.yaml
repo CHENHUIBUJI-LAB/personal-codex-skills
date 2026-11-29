@@ -1,0 +1,4 @@
+interface:
+  display_name: "AIGC Multi Detector"
+  short_description: "Compare authorized AI-text checks across third-party sites."
+  default_prompt: "用 $aigc-multi-detector 比较这段文本的检测结果，发送前和我确认站点。"

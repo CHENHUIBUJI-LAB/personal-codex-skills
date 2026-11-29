@@ -1,0 +1,4 @@
+interface:
+  display_name: "中文原创写作"
+  short_description: "辅助中文作业、文章和材料写作，强化原创性、语感和可追溯修订。"
+  default_prompt: "Use $chinese-original-writing to draft and revise a source-grounded Chinese essay from my notes."

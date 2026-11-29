@@ -1,0 +1,37 @@
+Salamander Grand Piano — Alexander Holm
+Instrument: Yamaha C5 acoustic grand piano
+License: Creative Commons Attribution 3.0 Unported (CC BY 3.0)
+https://creativecommons.org/licenses/by/3.0/
+
+Sample distribution used:
+https://www.npmjs.com/package/@audio-samples/piano-velocity8
+https://github.com/darosh/samples-piano
+Original collection: https://archive.org/details/SalamanderGrandPianoV3
+
+salamander-piano-v8-stereo.npz contains 30 recorded keys (A0, C1, D#1,
+F#1, then every minor third through C8) from the velocity-8 OGG
+distribution. Downloaded November 9, 2026. Each recording was decoded to
+48 kHz, stereo, 16-bit PCM; its leading silence was trimmed to 1 ms
+before the first sample exceeding 0.1% of peak (minimum 2 PCM units), and
+its last 5 ms were faded. Recordings are stored losslessly in the NumPy
+archive. No oscillator-generated piano signal is included. Playback
+repitches the nearest recorded key and adds a short damping tail for
+practice articulation. Natural piano tuning and string inharmonicity
+remain in the recordings. No artificial key-release samples are used.
+
+Credit for audio made with this bank: "Piano samples: Salamander Grand
+Piano by Alexander Holm, CC BY 3.0, distributed as
+@audio-samples/piano-velocity8. Converted to 48 kHz stereo PCM and
+repitched for practice playback."
+
+Room ambience impulse:
+Steinman Foundation Recording Suite, EchoThief Impulse Response Library,
+by Chris Warren / San Diego State University Sound Lab.
+https://www.cs.bu.edu/faculty/snyder/cs583/Homeworks/ImpulseResponses/EchoThiefImpulseResponseLibrary/
+The supplied EchoThief licence expressly permits use of the impulse
+responses to create derivative works such as convolving them with other
+sounds to create reverberation. The bundled renderer removes the impulse's
+direct component and uses only a low-level room response.
+
+The sample and impulse-response licences are separate from the skill's
+script and instruction licence.

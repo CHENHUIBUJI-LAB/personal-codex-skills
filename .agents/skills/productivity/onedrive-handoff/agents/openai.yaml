@@ -1,0 +1,4 @@
+interface:
+  display_name: "OneDrive Handoff"
+  short_description: "Sync Codex handoffs through OneDrive."
+  default_prompt: "Use $onedrive-handoff to package this Codex thread for another device."

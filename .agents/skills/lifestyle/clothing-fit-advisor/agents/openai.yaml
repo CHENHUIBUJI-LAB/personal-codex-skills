@@ -1,0 +1,4 @@
+interface:
+  display_name: "服装量体与选购"
+  short_description: "建立个人量体档案，按穿着需求选尺寸，并评估商品面料、克重和版型"
+  default_prompt: "使用 $clothing-fit-advisor 引导我测量并记录身体和合身衣物，再按我的穿着需求推荐尺寸、评价商品面料。"

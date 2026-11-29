@@ -1,0 +1,144 @@
+{
+  "version": 1,
+  "sites": [
+    {
+      "id": "zerogpt",
+      "name": "ZeroGPT",
+      "url": "https://www.zerogpt.com/",
+      "waitAfterLoadMs": 3500,
+      "waitAfterSubmitMs": 2500,
+      "resultTimeoutMs": 45000,
+      "pollIntervalMs": 1200,
+      "minWords": 20,
+      "inputMode": "fill",
+      "inputSelectors": [
+        "#textArea",
+        "textarea[name='textArea']",
+        "textarea.textarea"
+      ],
+      "submitSelectors": [
+        "button.scoreButton",
+        "button:has-text(\"Detect Text\")"
+      ],
+      "resultSelectors": [
+        ".result-box",
+        ".result-content",
+        "[class*='result']"
+      ],
+      "successKeywords": [
+        "AI GPT",
+        "Human written",
+        "Export to PDF"
+      ],
+      "preClickSelectors": [
+        "button:has-text(\"Accept\")",
+        "button:has-text(\"Allow all\")",
+        "#onetrust-accept-btn-handler"
+      ],
+      "scorePatterns": [
+        {
+          "pattern": "(\\d{1,3}(?:\\.\\d+)?)\\s*%\\s*AI(?:\\s*GPT)?",
+          "type": "ai"
+        },
+        {
+          "pattern": "(\\d{1,3}(?:\\.\\d+)?)\\s*%\\s*of\\s*text\\s*is\\s*likely\\s*AI",
+          "type": "ai"
+        }
+      ]
+    },
+    {
+      "id": "quillbot",
+      "name": "QuillBot AI Detector",
+      "url": "https://quillbot.com/ai-content-detector",
+      "waitAfterLoadMs": 4500,
+      "waitAfterSubmitMs": 3000,
+      "resultTimeoutMs": 50000,
+      "pollIntervalMs": 1400,
+      "minWords": 80,
+      "inputMode": "type",
+      "inputSelectors": [
+        "#aidr-input-editor",
+        "div[role='textbox']#aidr-input-editor",
+        "div[role='textbox']"
+      ],
+      "submitSelectors": [
+        "button:has-text(\"Detect AI\")"
+      ],
+      "resultSelectors": [
+        "main",
+        "body"
+      ],
+      "successKeywords": [
+        "Analysis complete",
+        "of text is likely AI",
+        "Human-written"
+      ],
+      "preClickSelectors": [
+        "button:has-text(\"Accept\")",
+        "button:has-text(\"Allow all\")",
+        "#onetrust-accept-btn-handler"
+      ],
+      "scorePatterns": [
+        {
+          "pattern": "(\\d{1,3}(?:\\.\\d+)?)\\s*%\\s*of\\s*text\\s*is\\s*likely\\s*AI",
+          "type": "ai"
+        },
+        {
+          "pattern": "AI-generated\\s*(\\d{1,3}(?:\\.\\d+)?)\\s*%",
+          "type": "ai"
+        },
+        {
+          "pattern": "Human-written\\s*(\\d{1,3}(?:\\.\\d+)?)\\s*%",
+          "type": "human"
+        }
+      ]
+    },
+    {
+      "id": "contentdetector",
+      "name": "ContentDetector.ai",
+      "url": "https://contentdetector.ai/",
+      "waitAfterLoadMs": 4000,
+      "waitAfterSubmitMs": 2500,
+      "resultTimeoutMs": 45000,
+      "pollIntervalMs": 1200,
+      "minWords": 30,
+      "inputMode": "type",
+      "inputSelectors": [
+        "#editor-content",
+        "div#editor-content[contenteditable='true']",
+        "div[contenteditable='true']#editor-content"
+      ],
+      "submitSelectors": [
+        "#scan-button",
+        "button:has-text(\"Scan\")"
+      ],
+      "resultSelectors": [
+        "#result-container",
+        "#scanResult",
+        "[id*='result']",
+        "body"
+      ],
+      "successKeywords": [
+        "Probability of",
+        "Likely AI",
+        "Likely Human"
+      ],
+      "preClickSelectors": [
+        ".btn-close",
+        "button:has-text(\"Accept\")",
+        "button:has-text(\"Allow all\")",
+        "#onetrust-accept-btn-handler"
+      ],
+      "scorePatterns": [
+        {
+          "pattern": "Probability\\s*of\\s*(\\d{1,3}(?:\\.\\d+)?)\\s*%\\s*Likely\\s*AI",
+          "type": "ai"
+        },
+        {
+          "pattern": "Probability\\s*of\\s*(\\d{1,3}(?:\\.\\d+)?)\\s*%\\s*Likely\\s*Human",
+          "type": "ai"
+        }
+      ]
+    }
+  ]
+}
