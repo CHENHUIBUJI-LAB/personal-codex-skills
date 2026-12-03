@@ -9,7 +9,7 @@
 | 学术与写作 | [`chinese-original-writing`](.agents/skills/academic/chinese-original-writing/SKILL.md) | 用用户的笔记、数据和来源完成中文构思、归因与修订；可按明确请求运行本地 AIGC 风险代理，但不做检测规避。 |
 | 学术与写作 | [`remote-cluster-workflow`](.agents/skills/academic/remote-cluster-workflow/SKILL.md) | SSH 和集群任务；连接配置、密钥与权限各机独立。 |
 | 学术与写作 | [`aigc-multi-detector`](.agents/skills/academic/aigc-multi-detector/SKILL.md) | 对比第三方检测结果；必须确认允许把该稿件发给相应站点。 |
-| 摄影 | [`video-color-grading`](.agents/skills/photography/video-color-grading/SKILL.md) | Log 转 Rec.709、肤色和明暗、按需蒙版与裁剪增稳；LUT、模型和媒体不入库。 |
+| 摄影 | [`video-color-grading`](.agents/skills/photography/video-color-grading/SKILL.md) | 相机原片逐镜精调、镜头匹配和动态验收，交付电影感 Rec.709；LUT、模型和媒体不入库。 |
 | 摄影 | [`fduc-mobile-cloud`](.agents/skills/photography/fduc-mobile-cloud/SKILL.md) | FDUC 摄制组异地收片和双盘交付；依赖已登录的 Windows 客户端及群权限。 |
 | 摄影 | [`photo-study-handbook`](.agents/skills/photography/photo-study-handbook/SKILL.md) | 将作品拆解为构图、机位、布光、配色与复拍练习手册。 |
 | 摄影 | [`artifact-template-prepare-report-ppt`](.agents/skills/photography/artifact-template-prepare-report-ppt/SKILL.md) | 按个人汇报模板制作科研 PPT、可编辑示意图和组会讲稿；真实汇报稿不入库。 |
