@@ -9,12 +9,12 @@
 | 学术与写作 | [`chinese-original-writing`](.agents/skills/academic/chinese-original-writing/SKILL.md) | 用用户的笔记、数据和来源完成中文构思、归因与修订；可按明确请求运行本地 AIGC 风险代理，但不做检测规避。 |
 | 学术与写作 | [`remote-cluster-workflow`](.agents/skills/academic/remote-cluster-workflow/SKILL.md) | SSH 和集群任务；连接配置、密钥与权限各机独立。 |
 | 学术与写作 | [`aigc-multi-detector`](.agents/skills/academic/aigc-multi-detector/SKILL.md) | 对比第三方检测结果；必须确认允许把该稿件发给相应站点。 |
+| 学术与写作 | [`artifact-template-prepare-report-ppt`](.agents/skills/academic/artifact-template-prepare-report-ppt/SKILL.md) | 按个人汇报模板制作科研 PPT、可编辑示意图和组会讲稿；真实汇报稿不入库。 |
 | 摄影 | [`photo-color-grading`](.agents/skills/photography/photo-color-grading/SKILL.md) | 静态照片局部调色、原尺寸交付和个人审美案例迭代；Windows 无损导出依赖 PowerShell 7 与 ExifTool，素材不入库。 |
 | 摄影 | [`video-color-grading`](.agents/skills/photography/video-color-grading/SKILL.md) | 相机原片逐镜精调、镜头匹配和动态验收，交付电影感 Rec.709；LUT、模型和媒体不入库。 |
 | 摄影 | [`fduc-mobile-cloud`](.agents/skills/photography/fduc-mobile-cloud/SKILL.md) | FDUC 摄制组异地收片和双盘交付；依赖已登录的 Windows 客户端及群权限。 |
 | 摄影 | [`photo-study-handbook`](.agents/skills/photography/photo-study-handbook/SKILL.md) | 将作品拆解为构图、机位、布光、配色与复拍练习手册。 |
 | 摄影 | [`xhs-photo-topics`](.agents/skills/photography/xhs-photo-topics/SKILL.md) | 按照片内容和站内浏览量为小红书原帖选话题，确认后提交并核查审核状态。 |
-| 摄影 | [`artifact-template-prepare-report-ppt`](.agents/skills/photography/artifact-template-prepare-report-ppt/SKILL.md) | 按个人汇报模板制作科研 PPT、可编辑示意图和组会讲稿；真实汇报稿不入库。 |
 | 音视频 | [`staff-to-audio`](.agents/skills/media/staff-to-audio/SKILL.md) | 五线谱、简谱和结构化乐谱转经过校验的 WAV 与 MIDI。 |
 | 音视频 | [`choir-part-practice-audio`](.agents/skills/media/choir-part-practice-audio/SKILL.md) | 分声部五线谱转练习音频；两份必需音色资产单独配置。 |
 | 音视频 | [`english-video-zh-subtitles`](.agents/skills/media/english-video-zh-subtitles/SKILL.md) | 整段英文识别、中文翻译、SRT 和压制验收。 |
