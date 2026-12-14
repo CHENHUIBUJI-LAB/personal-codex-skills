@@ -1,4 +1,4 @@
 interface:
   display_name: "Choir Part Practice Audio"
-  short_description: "Natural stereo piano practice with adaptive divisi"
-  default_prompt: "Use $choir-part-practice-audio to make natural stereo piano practice audio and MIDI for my requested choir parts, choose combined or separate divisi delivery, and research a reference tempo if no numerical tempo is printed."
+  short_description: "SATB piano practice and dynamic score video"
+  default_prompt: "Use $choir-part-practice-audio to make original-tempo piano practice MP3s and matching dynamic-score videos for my choir parts, with a shared engraved SATB score and verified source reading."

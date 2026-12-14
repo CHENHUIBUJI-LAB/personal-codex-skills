@@ -254,7 +254,29 @@ def merge_ties(events: list[dict]) -> list[dict]:
             merged[-1]["slur_to_next"] = event.get("slur_to_next", False)
         else:
             merged.append(dict(event))
-    return merged
+    return expand_mordents(merged)
+
+
+def expand_mordents(events: list[dict]) -> list[dict]:
+    """Play an explicitly supplied upper neighbour within the written duration."""
+    result = []
+    for event in events:
+        neighbour = event.get("upper_mordent")
+        if not neighbour:
+            result.append(event)
+            continue
+        midi = pitch_to_midi(neighbour)
+        if event["midi"] is None or midi <= event["midi"]:
+            raise ValueError(f"Invalid upper neighbour at m{event['measure']}")
+        step = min(.085, event["seconds"] / 4)
+        ticks = round(event["ticks"] * step / event["seconds"])
+        for i, pitch in enumerate((event["midi"], midi, event["midi"])):
+            result.append(dict(event, midi=pitch, start=event["start"] + i * step,
+                               start_tick=event["start_tick"] + i * ticks,
+                               seconds=step if i < 2 else event["seconds"] - 2 * step,
+                               ticks=ticks if i < 2 else event["ticks"] - 2 * ticks,
+                               slur_to_next=i < 2 or event.get("slur_to_next", False)))
+    return result
 
 
 @lru_cache(maxsize=1)

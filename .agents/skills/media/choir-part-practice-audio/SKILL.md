@@ -1,25 +1,26 @@
 ---
 name: choir-part-practice-audio
-description: Extract requested choir parts from PDF, scanned or numbered scores, images, MusicXML, MXL, MuseScore, MIDI, or notation text, and create source-checked piano practice WAV and MIDI. Choose combined harmony or separate divisi versions based on musical differences; research reference performances when numerical tempo is missing. Use for learning from a score, not separating voices from a recording.
+description: Extract requested choir parts from PDF, scanned or numbered scores, images, MusicXML, MXL, MuseScore, MIDI, or notation text, and create source-checked piano practice audio plus 1080p SATB dynamic-score videos. Choose combined harmony or separate divisi versions; research a reference tempo when no numerical tempo is printed. Use for learning from a score, not separating voices from a recording.
 metadata:
-  version: "1.2.0"
+  version: "2.1.1"
 ---
 
 # Choir Part Practice Audio
 
 Turn the user's score into a trustworthy piano practice pack for the requested vocal part. Accuracy is more important than pretending that optical recognition is certain.
 
-Support any vocal part, including soprano, alto, tenor, bass, and the score's own part names. Use the part requested by the user; if none is specified, infer it only from an unambiguously single-part source, otherwise ask which part is wanted. Do not silently default to bass. Trace that identity through crossings and divisi, and label the outputs accordingly. This skill is self-contained: Python 3.10+ and NumPy run its audio tools; a separate `staff-to-audio` installation is not required.
+Honor explicit part requests. Otherwise, without asking, deliver all written vocal parts separately plus a full ensemble at the score's original tempo (SATB: S, A, T, B and SATB). For a single part deliver it once. Trace each identity through crossings and divisi. Mix aligned clean piano tracks before flute cues, include shared introductions only once, check synchronization and peak headroom, and verify the ensemble against the score. This skill is self-contained: Python 3.10+ and NumPy run its audio tools; a separate `staff-to-audio` installation is not required.
 
 ## Default deliverables
 
 Unless the user asks otherwise, produce:
 
-- selected-part-only piano WAV at the score's marked tempo;
-- a 75% tempo WAV for practice;
-- MIDI;
-- the source transcription JSON and a measure-by-measure Markdown table;
+- five 160 kbps MP3 files at the score's marked tempo: S, A, T, B and SATB;
+- five 1080p MP4 files using one shared SATB score picture and the matching audio;
+- the structured SATB event data and a measure-by-measure Markdown table;
 - a short audit stating the selected staff/voice, performance order, and any unresolved readings.
+
+Use WAV, MIDI and page images as temporary quality-control artifacts and remove them after delivery unless the user asks to keep them. A slowdown is opt-in. When requested, render the extra MP3s at the chosen ratio and either reuse the shared score picture for differently timed videos or deliver audio only.
 
 For two subparts, follow an explicit user choice of combined harmony or separate versions. Otherwise judge the whole requested part: a few short, mostly shared-rhythm splits in an otherwise unison line may share one file with both pitches sounding at the split; sustained separate melodies, repeated independent rhythms or substantial divergence need separate versions. State the decision and its musical basis briefly. Keep S/A/T/B as separate main-part files when those are requested; combining divisi does not mean mixing different main parts. Preserve common unisons and branch-specific rests. A specifically requested subpart may be rendered alone. More than two subparts need a suitable adapter or engine.
 
@@ -117,6 +118,14 @@ In vector PDFs, inspect Bezier path commands and their control points. Some PDF 
 
 The score can contain meter, key, tempo, branch, tuning, or notation changes that exceed the base renderer's event model. Split such passages into validated sections, adapt the event data and renderer, or use a symbolic notation engine; never flatten a change silently. Treat swing, free time, feathered beams, nested tuplets, tremolo, ornaments, glissandi, microtones, breath/caesura timing, spoken or unpitched material, and proportional notation as routing decisions rather than forcing them into ordinary fixed-pitch note events.
 
+### Rechecking a scan and revising an existing transcription
+
+1. Treat OMR differences, other model outputs, and rehearsal feedback as candidates. Read the original independently before choosing either version. Locate the printed measure from a numbered system and count barlines. Keep the staff label, clef, signature, adjacent bars, lyrics and both ends of any cross-system curve available alongside the detail crop. Check that the crop belongs to the intended staff.
+2. For every proposed change, record the original page/system, part, measure, beat, old and proposed reading, and decisive visible evidence in the existing audit. Count line/space steps from the local five lines at the notehead's x position. Check ledger lines and clef octave. Convert relative singing numbers only after establishing the tonic and register. Inspect the entire measure for the actual accidental and its scope. Watermark strokes alone cannot establish a natural. Read a grace head and its accidental separately from its host.
+3. Count noteheads and attacks before balancing durations. Require a visible rest glyph to replace a note with a rest. Inspect hollow heads on lines, stems, ties and adjacent bars when OMR drops a sustained note. Count augmentation dots and all partial beams or flags independently. Compare onset offsets as well as totals: a dotted eighth plus sixteenth and a double-dotted eighth plus thirty-second both fill one quarter. Distinguish written values from grace playback time. If only meter supports a missing dot, label the reading inferred. Preserve the last supported reading and flag uncertainty when the scan cannot settle a disagreement.
+4. After insertions, deletions or regrouping, re-anchor lyrics by syllable and source onset across the phrase. Check melismas, repeated syllables, grace notes and tied continuations for shifted, lost or duplicated text. Compare the full changed measure and its neighbors with the prior version. Check UTF-8 titles and lyrics in the saved files. Reconcile the audit and score table with the actual final changes.
+5. In addition to the delivery sample, check each edited passage against its independent source reading in the affected output. Inspect decoded attacks, pitch and silence plus a frame from each affected score page. Verify written staff position against sounding pitch for octave clefs, especially tenor: test a known anchor through the actual engraving engine to catch double transposition. Check visible beam groups against the source, since grouping by identical onset can leave sequential notes unjoined. Verify each video carries the corresponding audio. Report which checks ran and which readings remain inferred. File counts, matching encodes and assertions against edited JSON establish packaging or implementation consistency only.
+
 ## Render
 
 Choose the renderer only after freezing the per-score contract. The included JSON renderers are fallbacks for notation they can represent faithfully, not a required route for every score.
@@ -132,6 +141,26 @@ This wrapper and `render_variable_practice.py` use the same bundled engine. Use 
 Set JSON `part` to the selected vocal part and, for two subparts, set `branch_names` to their actual labels, such as `["S1", "S2"]`. `--part` overrides the overall part label. JSON `divisi_mode` or `--divisi-mode` accepts `auto` (default), `combined` or `separate`. Auto makes a disclosed sparse-divisi decision described in `rendering-format.md`; review its suitability against the musical inventory and override it for a clear user choice or score-specific musical reason. Combined mode retains both pitches at splits and sounds shared unison strikes once. Separate mode writes both labeled sets, appending `1` and `2` when names are absent. These labels describe the already-selected transcription; the renderer does not extract a voice from a full-score JSON. Reuse an available Python 3.10+ interpreter with NumPy; on Windows, verify it works rather than assuming the `python` command is installed instead of a Store alias. The wrapper also searches the Codex runtime interpreter when available.
 
 For more branches, non-440 tuning, microtonality, beat-local/non-linear tempo curves, free time, or unsupported ornaments, use a deliberate adapter or symbolic engine. Document the approximation instead of storing an unsupported instruction in a field the renderer cannot play. Renaming or annotating a JSON file must not change its musical meaning.
+
+## Dynamic-score video
+
+For a request that includes moving score video, read [references/dynamic-score-video.md](references/dynamic-score-video.md). Engrave all four vocal staves from the validated event data with Verovio. Do not place the cursor on a scan when the user asks for a uniform redrawn score.
+
+The standard page contains three systems and four vocal staves per system at 1440 × 1080 (4:3) and 30 FPS. Put one blue cursor beneath the active system. Derive its position from the measure's printed span and elapsed performance time, then use monotone cubic interpolation within each system so uneven note spacing does not become cursor-speed stutter. Use `scripts/build_satb_pack.py` to create five original-tempo MP3s and five videos, or `scripts/render_dynamic_score.py` when the audio already exists.
+
+Use one shared score master and overlay the part name in the top margin of each video. Mux each part and the ensemble with its matching audio. Preserve `video-timeline.json` and the structured score. Remove the silent video master, page images, WAV, MIDI and temporary render directory after successful packaging.
+
+## Full SATB pack mix
+
+For `build_satb_pack.py`, play the other three vocal parts throughout each part track with `rest_cues.py --continuous`. The flute peak is 5040/32768. Keep the piano foreground, preserve shared instrumental interludes and full-choir silence, and verify an overlap and a re-entry. Use the same mix for each MP3 and its video. Keep the ensemble free of flute. For a requested pure solo or rest-only guide, use the individual rendering workflow below.
+
+## Long-rest ensemble cues
+
+For individual rendering outside the SATB pack, including a single requested voice in a full score, check for consecutive written rests totaling at least four quarter units in performed order. When present, transcribe and verify the other vocal staves for cues, including notes sustained into the gaps. Honor requests for pure solo. Keep the pure piano WAV through delivery checking. Deliver the cued audio as the main listening version when cues exist. For a part-only source or missing reliable supporting material, disclose the limitation and use solo.
+
+Run `python scripts/rest_cues.py target.json solo.wav guided.wav other1.json other2.json ...` using the corresponding solo WAV from this render. Supply all other vocal parts once, excluding instruments and the target. Use `--ratio .75` for 75% playback, `--tone strings` for synthesized bowed strings instead of the default synthesized flute, and `--min-beats 4` to adjust the threshold. For separate divisi pass `--branch 1` or `--branch 2` with its own solo WAV. Combined divisi requires both branches resting. Use the same score clock, including shared fermatas and cuts, throughout. If no guide sounds, package the solo once. Convert the selected WAV to MP3 after checking.
+
+Apply the five-measure gate below to the solo and check the same passages in the final guided WAV against the score. Additionally inspect the longest filled gap, its re-entry and any distinct tempo/navigation boundaries. Verify other parts' pitches, rhythm and sustained notes, collective silence, and the absence of cue spill into target notes. Record cue coverage and tone. Include the guided audio in the correction cycle.
 
 ## Delivery gate
 
@@ -175,4 +204,4 @@ After the five-measure gate passes, also:
 - validate that every tie joins identical selected pitches and that every printed slur has no inserted silent gap in the WAV;
 - list every remaining uncertain measure plainly.
 
-Embed the WAV in the response with an absolute local path so it is playable in the app. Link the MIDI, JSON, and Markdown audit with absolute paths. Never describe the result as fully verified if any event remains uncertain.
+Embed the delivered MP3 or MP4 with an absolute local path so it is playable in the app. Link the structured score and Markdown audit with absolute paths. Never describe the result as fully verified if any event remains uncertain. Retain WAV and MIDI only when requested; otherwise remove them after the final media has been checked.
