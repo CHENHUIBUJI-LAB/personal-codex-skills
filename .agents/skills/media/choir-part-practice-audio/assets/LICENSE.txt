@@ -36,5 +36,5 @@ direct component and uses only a low-level room response.
 The sample and impulse-response licences are separate from the skill's
 script and instruction licence.
 
-Procedural wind, breath, handclap and stomp
-Source: scripts/expression.py, original local NumPy synthesis using filtered noise and amplitude envelopes. No sampled performances, external recordings or downloadable sound fonts are used for these four voices. No additional third-party sample license or attribution is required. The piano and room licenses above apply to their respective recordings.
+Procedural wind, breath, handclap, stomp, shaker and cabasa speech cues
+Source: scripts/expression.py, original local NumPy synthesis using filtered noise and amplitude envelopes. No sampled performances, external recordings or downloadable sound fonts are used for these six voices. No additional third-party sample license or attribution is required. The piano and room licenses above apply to their respective recordings.

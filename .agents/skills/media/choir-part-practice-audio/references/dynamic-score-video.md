@@ -5,7 +5,7 @@ Use this workflow when the user wants a moving score alongside choir practice au
 ## Inputs and dependencies
 
 - Use a validated `ledger.json` and an ordered `tracks.json`, for example `{"D":"voice","S":"voice","A":"voice","P":"body","R":"piano","L":"piano"}`. Include only actual staves. Each key identifies a same-named JSON file. Use unique IDs starting with a Latin letter, followed by letters, digits, underscores or hyphens. Ledger clefs follow this order. Write full rests on inactive staves. For legacy projects without an inventory, conventional S/A/T/B and R/L files are recognized and vocals are displayed.
-- Voice lines and independent body parts receive practice tracks. The ensemble (`SATB` for standard order or `ALL`) includes all staves. The pack follows `divisi_mode` and `branch_names`. Use separate staff files for independent rhythms. Piano `notes` can contain full simultaneous chords. Split partial ties or independent piano layers before rendering.
+- Voice lines receive practice tracks. Include shared body gestures and spoken cues in every mix. Set `practice_track: true` on a body part only for a requested separate track. The ensemble (`SATB` for standard order or `ALL`) includes all staves. The pack follows `divisi_mode` and `branch_names`. Use separate staff files for independent rhythms. Piano `notes` can contain full simultaneous chords. Split partial ties or independent piano layers before rendering.
 - All part files must use the same performance order. Each performed measure must have an event on every staff so the engraved systems share one clock.
 - Python packages: `verovio`, `resvg-py`, `Pillow`, and NumPy.
 - FFmpeg with `libx264`, AAC, and `libmp3lame` support.

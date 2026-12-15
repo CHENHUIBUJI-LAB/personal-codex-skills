@@ -29,7 +29,24 @@ def mixes(roles, parts, targets, ensemble):
     streams = {name: combined_stream(part) for name, part in parts.items()}
     # Only collapse shared attacks within one written part. Keep independently
     # marked parts separate even when their pitches happen to coincide.
-    yield ensemble, [e for stream in streams.values() for e in stream], []
+    def shared_rhythm(event):
+        return event.get("sound") in {"spoken", "shaker", "clap", "stomp"}
+
+    rhythm = {}
+    for stream in streams.values():
+        for event in stream:
+            if shared_rhythm(event):
+                key = round(event["start"] * engine.SAMPLE_RATE), event["sound"]
+                previous = rhythm.get(key)
+                if previous is None or event["seconds"] > previous["seconds"]:
+                    rhythm[key] = event.copy()
+                if event.get("accent") or (previous and previous.get("accent")):
+                    rhythm[key]["accent"] = True
+
+    def with_rhythm(events):
+        return [e for e in events if not shared_rhythm(e)] + list(rhythm.values())
+
+    yield ensemble, with_rhythm(e for stream in streams.values() for e in stream), []
     sung = {
         (e["occurrence"])
         for name, part in parts.items()
@@ -64,7 +81,7 @@ def mixes(roles, parts, targets, ensemble):
                 for e in engine.merge_ties(engine.flatten(parts[name], 1 - branch, 1))
                 if (e["start"], e["midi"], e["seconds"]) not in shared
             )
-        yield label, lead + interludes, guides
+        yield label, with_rhythm(lead + interludes), guides
 
 
 def convert_mp3(source: Path, destination: Path, ffmpeg: Path) -> None:

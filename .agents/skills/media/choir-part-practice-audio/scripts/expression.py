@@ -3,12 +3,16 @@
 import numpy as np
 
 LEVELS = dict(ppp=-10, pp=-7, p=-4, mp=-2, mf=0, f=3, ff=5, fff=7)
-SOUNDS = {"step": "stomp", "stomp": "stomp", "clap": "clap", "wind": "wind", "breath": "breath"}
+SOUNDS = {"spoken": "spoken", "shaker": "shaker", "step": "stomp", "stomp": "stomp", "clap": "clap", "wind": "wind", "breath": "breath"}
 
 
 def noise_voice(kind, duration, rate, seed):
     kind = SOUNDS[kind]
     length = min(duration, {"clap": 0.163, "stomp": 0.235}.get(kind, duration))
+    if kind in ("spoken", "shaker"):
+        length = min(duration * .85, .15 if kind == "spoken" else .21)
+        if duration > .55:
+            length = duration * .84
     n = max(1, round(length * rate))
     t = np.arange(n) / rate
     rng = np.random.default_rng(seed)
@@ -20,7 +24,20 @@ def noise_voice(kind, duration, rate, seed):
         signal = np.fft.irfft(spectrum * mask, n=n)
         return signal / max(np.std(signal), 1e-8)
 
-    if kind == "clap":
+    if kind in ("spoken", "shaker"):
+        # A short cabasa scrape has a lower grain band than a loose shaker.
+        grains = np.zeros(n)
+        for at in np.cumsum(rng.uniform(.002, .006, int(length * 500) + 1)):
+            start = round(at * rate)
+            if start >= n:
+                break
+            grains[start] = rng.uniform(.4, 1.)
+        grains[0] = 1.
+        grain = np.convolve(grains, np.exp(-np.arange(round(.006 * rate)) / (.0015 * rate)))[:n]
+        friction = band(1150, 3100) if kind == "spoken" else band(4700, 9500)
+        decay = 2.5 if kind == "spoken" else 3.5
+        sound = friction * (.38 + grain) * np.minimum(1, t / .002) * np.exp(-decay*t/length)
+    elif kind == "clap":
         env = np.zeros(n)
         for delay, weight in [(0, 1), (0.008, 0.86), (0.014, 0.53), (0.021, 0.38)]:
             u = np.maximum(0, t - delay)
@@ -33,7 +50,7 @@ def noise_voice(kind, duration, rate, seed):
         sound = band(450, 2400) if kind == "wind" else band(1100, 4700)
         sound *= np.sin(np.linspace(0, np.pi, n)) ** 0.89 * (0.88 + 0.1 * np.cos(t * 7))
     sound *= np.minimum(1, t[::-1] / 0.012)
-    return sound * (0.32 if kind in ("clap", "stomp") else 0.16) / max(1e-8, np.max(abs(sound)))
+    return sound * (0.32 if kind in ("clap", "stomp", "spoken", "shaker") else 0.16) / max(1e-8, np.max(abs(sound)))
 
 
 def attach_dynamics(events, spans, branch, locate):

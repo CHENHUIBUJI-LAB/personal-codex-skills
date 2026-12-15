@@ -58,7 +58,7 @@ def load_parts(project):
 def practice_plan(roles, parts):
     targets = {}
     for name, part in parts.items():
-        if roles[name] == "piano":
+        if roles[name] == "piano" or (roles[name] == "body" and not part.get("practice_track", False)):
             continue
         decision = engine.divisi_decision(part, part.get("divisi_mode", "auto"))
         if decision["mode"] == "separate":
@@ -73,7 +73,7 @@ def practice_plan(roles, parts):
             }:
                 raise ValueError(f"Invalid or duplicate output label {label}")
             targets[label] = (name, index if len(labels) == 2 else None)
-    ensemble = "SATB" if [v for v in roles if roles[v] != "piano"] == list("SATB") else "ALL"
+    ensemble = "SATB" if [v for v in roles if roles[v] == "voice"] == list("SATB") else "ALL"
     if ensemble.lower() in {k.lower() for k in targets}:
         raise ValueError("Ensemble label conflicts with a practice part")
     return targets, ensemble

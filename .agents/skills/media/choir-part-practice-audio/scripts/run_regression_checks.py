@@ -96,7 +96,7 @@ def check_performance():
     percussion = score(dict(note="x", sound="clap", beats=4))
     percussion["measures"][0]["clock_points"] = [[0,0], [2,2], [4,5]]
     assert [b["start"] for b in render.beat_clock(render.flatten(percussion,0,1))] == [0,1,2,3.5]
-    for kind in ("clap", "stomp", "wind", "breath"):
+    for kind in ("clap", "stomp", "wind", "breath", "spoken", "shaker"):
         sample = noise_voice(kind, .5, 48000, 17)
         assert abs(sample).max() > .1 and sample[-1] == 0
 
@@ -121,7 +121,13 @@ def check_performance():
     parts = {"S":split, "D":opening, "P":percussion, "R":chord}
     roles = dict(S="voice", D="voice", P="body", R="piano")
     targets, ensemble = practice_plan(roles, {k:render.normalize_score(v) for k,v in parts.items()})
-    assert set(targets) == {"S1","S2","D","P"} and ensemble == "ALL"
+    assert set(targets) == {"S1","S2","D"} and ensemble == "ALL"
+    from build_satb_pack import mixes
+    talk = score(dict(note="x", sound="spoken", beats=4))
+    lineup = {"A":talk, "T":talk, "P":percussion}
+    for _, events, _ in mixes(dict(A="voice", T="voice", P="body"), lineup,
+                              {"A":("A",None), "T":("T",None)}, "ALL"):
+        assert sorted(e["sound"] for e in events) == ["clap", "spoken"]
     print("PASS: visual clock, marked noise, dynamics, tied flute, part plan and piano chords")
 
 

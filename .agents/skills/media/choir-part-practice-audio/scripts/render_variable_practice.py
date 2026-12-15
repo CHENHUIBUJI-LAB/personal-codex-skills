@@ -466,6 +466,8 @@ def render_wav(events: list[dict], path: Path, *, practice=True, guides=()) -> N
                 click = noise_voice(event['sound'], event['seconds'], SAMPLE_RATE, start)
             else:
                 click = synth_click(min(event["seconds"], 0.12))
+            if event.get('sound') and event.get('accent'):
+                click *= 1.12
             sound = np.repeat(click[:, None], 2, axis=1)
         elif event["midi"] is not None:
             slur_out = bool(event.get("slur_to_next"))

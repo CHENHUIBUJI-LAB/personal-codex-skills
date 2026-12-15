@@ -2,7 +2,7 @@
 name: choir-part-practice-audio
 description: Extract requested choir parts from PDF, scanned or numbered scores, images, MusicXML, MXL, MuseScore, MIDI, or notation text, and create source-checked piano practice audio plus 1080p beat-synchronized dynamic-score videos. Choose combined harmony or separate divisi versions; research a reference tempo when no numerical tempo is printed. Use for learning from a score, not separating voices from a recording.
 metadata:
-  version: "2.2.0"
+  version: "2.2.1"
 ---
 
 # Choir Part Practice Audio
@@ -160,7 +160,7 @@ Use one shared score master and overlay the part name in the top margin of each 
 
 ## Full practice pack mix
 
-Use piano for the target and continuous quiet flute guides for the other singing lines (peak cap 5040/32768). Preserve written piano interludes. Body practice uses the marked sounds alone. Keep the ensemble free of flute guides. Use one audio mix per MP3 and its video. Retain original speed by default. Add no audible beat track.
+Use piano for the target and continuous quiet flute guides for the other singing lines (peak cap 5040/32768). Preserve written piano interludes. Mix all marked spoken rhythms (short cabasa), claps, stomps and shakers into every part and the ensemble. Deduplicate simultaneous identical gestures across voices. Export a separate rhythm track only on request. Keep the ensemble free of flute guides. Use one audio mix per MP3 and its video. Retain original speed by default. Add no audible beat track.
 
 ## Long-rest ensemble cues
 

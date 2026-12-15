@@ -66,7 +66,7 @@ Ordinary notes use a fixed 18 ms separation with a short release, rather than sh
 
 ## Written sounds and expression
 
-Use `{"note":"x","sound":"clap","beats":0.5}` only for a verified sound instruction. Available names are `clap`, `stomp`, `wind` and `breath`. The renderer also reads `kind` with those names and `step` for a stomp. Encode one event per continuous breath gesture, give the exact notated duration and use rests elsewhere. Confirm the legend for crossed heads. Set `loc` in MEI staff steps for the printed location when necessary. No pitch is assigned. See [sound provenance](../assets/LICENSE.txt). MIDI is a timing aid. Assess the synthesized effects and dynamics in PCM or decoded media.
+Use `{"note":"x","sound":"clap","beats":0.5}` only for a verified sound instruction. Available names are `clap`, `stomp`, `wind`, `breath`, `shaker` and `spoken` (short cabasa for rhythmic speech). Keep the original syllables on the staff. Use `accent: true` for printed accents. The renderer also reads `kind` with those names and `step` for a stomp. Encode one event per continuous breath gesture, give the exact notated duration and use rests elsewhere. Confirm the legend for crossed heads. Set `loc` in MEI staff steps for the printed location when necessary. No pitch is assigned. See [sound provenance](../assets/LICENSE.txt). MIDI is a timing aid. Assess the synthesized effects and dynamics in PCM or decoded media.
 
 Place `dynamic` on the onset of the printed mark (`ppp`, `pp`, `p`, `mp`, `mf`, `f`, `ff`, `fff`). Branch arrays follow the existing zero-based convention. Each part file owns its `hairpins` array, sorted in performed order. For example:
 
