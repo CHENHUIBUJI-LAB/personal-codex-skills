@@ -114,7 +114,24 @@ def check_performance():
     assert abs(np.diff(buf)).max() < .1 and np.std(buf[-48000:]) > np.std(buf[:48000])
     lead["hairpins"] = [dict(start=[1,1], end=[2,2], direction="dim")]
     note = render.flatten(lead,0,1)[0]
-    assert gain(note,5) < gain(note,1) == gain(note,7)
+    assert gain(note,7) < gain(note,5) < gain(note,1)
+    phrase = score(dict(note='C4', beats=4, dynamic='f', tie_to_next=True),
+                   dict(note='C4', beats=4, dynamic='fp'), dict(note='D4', beats=4, dynamic='fff'))
+    phrase['hairpins'] = [dict(start=[n,0], end=[n+1,0], direction='cresc') for n in (1,2)]
+    sustained = render.flatten(phrase,0,1)[0]
+    assert gain(sustained,0) < gain(sustained,4) < gain(sustained,8)
+    assert gain(sustained,4.14) < gain(sustained,6) < gain(sustained,8)
+    # Open wedges scale with written duration, independent of playback speed.
+    phrase = score(dict(note='C4', beats=4), dict(note='C4', beats=4))
+    phrase['hairpins'] = [dict(start=[1,0], end=[1,2], direction='cresc'),
+                          dict(start=[1,2], end=[2,2], direction='dim')]
+    normal = render.flatten(phrase,0,1)[0]
+    slow = render.flatten(phrase,0,.75)[0]
+    assert gain(normal,2) > 1 > gain(normal,6)
+    assert np.isclose(gain(normal,6), gain(slow,8))
+    assert gain(normal,6) == gain(normal,7)
+    assert np.isclose(gain(normal,2,True), gain(normal,2)**.9)
+    assert gain(render.flatten(adjacent,0,1)[0], 2) == 1
     chord = score(dict(notes=["C3","G3","E4","C5"], beats=4), role="piano")
     assert len(combined_stream(chord)) == 4
     split = score(dict(notes=["G4","D4"], beats=4))

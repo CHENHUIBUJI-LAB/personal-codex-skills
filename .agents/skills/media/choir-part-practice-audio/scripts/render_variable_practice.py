@@ -10,7 +10,7 @@ from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
-from expression import SOUNDS, attach_dynamics, noise_voice, gain
+from expression import SOUNDS, attach_dynamics, noise_voice, gain, piano_gain
 
 
 SAMPLE_RATE = 48_000
@@ -285,8 +285,14 @@ def flatten(score: dict, branch: int, ratio: float) -> list[dict]:
             output.append(item)
             current_time += seconds
             beat_cursor += beats
+    starts = {}
+    quarters = 0
+    for occurrence, items in bars.items():
+        starts[occurrence] = quarters
+        quarters += sum(item['beats'] for item in items)
     attach_dynamics(output, score.get('hairpins', []), branch,
-                    lambda occurrence, beat: at_beat(bars[occurrence], beat))
+                    lambda occurrence, beat: at_beat(bars[occurrence], beat),
+                    lambda occurrence, beat: starts[occurrence] + beat)
     connect_events(output)
     return output
 
@@ -482,9 +488,13 @@ def render_wav(events: list[dict], path: Path, *, practice=True, guides=()) -> N
         else:
             continue
         stop = min(len(audio), start + len(sound))
-        if event.get('sound') in ('wind','breath'):
+        if event.get('sound') in ('wind','breath') or ('expression' in event and not event.get('sound')):
             times = np.arange(start, stop) / SAMPLE_RATE
-            volume = np.broadcast_to(gain(event, times, practice), times.shape)[:, None]
+            if event.get('sound'):
+                curve = gain(event, times, practice)
+            else:
+                curve = piano_gain(event, sound, times, SAMPLE_RATE, practice)
+            volume = np.broadcast_to(curve, times.shape)[:, None]
         else:
             volume = gain(event, event['start'], practice)
         audio[start:stop] += sound[: stop - start] * volume

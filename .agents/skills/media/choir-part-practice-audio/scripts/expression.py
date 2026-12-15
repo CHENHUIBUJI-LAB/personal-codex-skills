@@ -2,7 +2,7 @@
 
 import numpy as np
 
-LEVELS = dict(ppp=-10, pp=-7, p=-4, mp=-2, mf=0, f=3, ff=5, fff=7)
+LEVELS = dict(ppp=-12, pp=-9, p=-6, mp=-3, mf=0, f=4, ff=6, fff=8)
 SOUNDS = {"spoken": "spoken", "shaker": "shaker", "step": "stomp", "stomp": "stomp", "clap": "clap", "wind": "wind", "breath": "breath"}
 
 
@@ -53,59 +53,74 @@ def noise_voice(kind, duration, rate, seed):
     return sound * (0.32 if kind in ("clap", "stomp", "spoken", "shaker") else 0.16) / max(1e-8, np.max(abs(sound)))
 
 
-def attach_dynamics(events, spans, branch, locate):
+def attach_dynamics(events, spans, branch, locate, quarter_position=None):
     """Resolve printed marks separately per part/branch before ties are merged."""
-    marks = []
-    for e in events:
-        mark = e.get("dynamic")
-        if mark in LEVELS and (not marks or marks[-1][1] != LEVELS[mark]):
-            marks.append((e["start"], LEVELS[mark]))
+    written = {e['start']: e['dynamic'] for e in events
+               if e.get('dynamic') in LEVELS or e.get('dynamic') == 'fp'}
+    marks = {t: LEVELS['f' if symbol == 'fp' else symbol] for t, symbol in written.items()}
     ramps = []
+    intervals = []
     for span in spans:
-        if span.get("branch", branch) not in (0, 1):
-            raise ValueError("Hairpin branch must be 0 or 1")
-        if span.get("branch", branch) != branch:
+        selected = span.get('branch', branch)
+        if selected not in (0, 1):
+            raise ValueError('Hairpin branch must be 0 or 1')
+        if selected != branch:
             continue
-        left, right = (locate(*span[key]) for key in ("start", "end"))
-        if right <= left or (ramps and left < ramps[-1][1]):
-            raise ValueError("Order and separate hairpins on each performed branch")
-        if any(left + 1e-8 < t < right - 1e-8 for t, _ in marks):
-            raise ValueError("Split the hairpin at the intervening dynamic")
-        initial = next((db for t, db in reversed(marks) if t <= left + 1e-8), None)
-        explicit = span.get("target")
-        endpoint = next((db for t, db in marks if abs(t - right) < 1e-7), None)
-        target = LEVELS[explicit] if explicit else endpoint
-        if endpoint is not None and target != endpoint:
-            raise ValueError("Hairpin target conflicts with the written endpoint")
+        left, right = (locate(*span[key]) for key in ('start', 'end'))
+        if right <= left or (intervals and left < intervals[-1][1] - 1e-8):
+            raise ValueError('Order and separate hairpins on each performed branch')
+        if any(left + 1e-8 < t < right - 1e-8 for t in written):
+            raise ValueError('Split the hairpin at the intervening dynamic')
+        intervals.append((left, right, span))
+
+    # The attack and release of fp belong to the same sustained sound.
+    releases = {}
+    boundaries = sorted(set(written) | {t for a,b,_ in intervals for t in (a,b)})
+    for i, at in enumerate(boundaries):
+        if written.get(at) != 'fp':
+            continue
+        limit = boundaries[i+1] - at if i+1 < len(boundaries) else 1
+        release = at + min(.14, limit * .35)
+        releases[at] = release
+        marks[release] = LEVELS['p']
+
+    for index, (left, right, span) in enumerate(intervals):
+        left = next((end for t,end in releases.items() if abs(t-left)<1e-8), left)
+        previous = max((t for t in marks if t <= left + 1e-8), default=None)
+        initial = marks.get(previous, 0)
+        sign = {'cresc': 1, 'dim': -1}[span['direction']]
+        endpoint = next((t for t in written if abs(t-right)<1e-8), None)
+        explicit = span.get('target')
+        target = LEVELS[explicit] if explicit else None
         if endpoint is None:
-            # A printed wedge can end in the white space before its destination.
-            following = next(
-                (
-                    e
-                    for e in events
-                    if e["start"] >= right - 1e-7 and (e["midi"] is not None or e.get("sound"))
-                ),
-                None,
-            )
-            if following is not None and following["start"] - right <= 60 / following["tempo_bpm"]:
-                next_level = next((db for t, db in marks if t == following["start"]), None)
-                if next_level is not None and target in (None, next_level):
-                    # Hold the endpoint on the same sustained note until its next attack.
-                    endpoint = target = next_level
-                    marks.append((right, target))
-                    marks.sort()
-        sign = {"cresc": 1, "dim": -1}[span["direction"]]
-        if initial is None:
-            initial = 0
-            if target is not None and sign * target <= 0:
-                raise ValueError("Supply the preceding dynamic for this excerpt")
+            following = next((e for e in events if e['start'] >= right and
+                              (e.get('midi') is not None or e.get('sound'))), None)
+            next_start = intervals[index+1][0] if index+1 < len(intervals) else float('inf')
+            if following and following['start'] < next_start and following['start']-right <= 60/following['tempo_bpm']:
+                at = following['start']
+                if at in written and target in (None, marks[at]):
+                    endpoint = at
+        if quarter_position is None:
+            quarters = (right-left) * 1.2
+        else:
+            quarters = quarter_position(*span['end']) - quarter_position(*span['start'])
+        excursion = min(11., 3 + 2.25 * np.sqrt(max(0., quarters)))
+        if endpoint is not None:
+            if target is not None and target != marks[endpoint]:
+                raise ValueError('Hairpin target conflicts with the written endpoint')
+            target = marks[endpoint]
+            if written[endpoint] == 'fp' and sign == 1 and initial >= target:
+                target = initial + min(4., excursion / 2)
+                marks[endpoint] = target
         if target is None:
-            target = initial + 2 * sign
-        if (target - initial) * sign <= 0:
-            raise ValueError(
-                "Check conflicting hairpin endpoints or supply the printed starting dynamic"
-            )
-        ramps.append((left, right, initial, target, endpoint))
+            target = initial + excursion * sign
+        if (target-initial)*sign <= 0:
+            raise ValueError('Check conflicting hairpin endpoints or supply the printed starting dynamic')
+        marks[right] = target
+        ramps.append((left,right,initial,target))
+    for at, release in releases.items():
+        ramps.append((at,release,marks[at],LEVELS['p']))
+    marks = sorted(marks.items())
     if marks or ramps:
         for e in events:
             e["expression"] = marks, ramps
@@ -127,17 +142,40 @@ def gain(event, times, practice=False):
             db += (level - db) * np.clip((t - at) / 0.015, 0, 1)
         else:
             db = np.where(t >= at - 1e-8, level, db)
-    for left, right, initial, target, endpoint in ramps:
+    for left, right, initial, target in ramps:
         if right < t.flat[0] or left > t.flat[-1]:
             continue
         slope = (t - left) / (right - left)
         curve = initial + (target - initial) * slope
         if t.ndim:
-            # Return to the underlying marking inside the printed span only.
-            after = initial if endpoint is None else endpoint
-            fade = np.clip((right - t) / min(0.045, (right - left) / 4), 0, 1)
-            curve = after + (curve - after) * fade
-            if after != initial:
-                db = np.where((t >= right) & (t < right + 0.015), after, db)
+            db = np.where((t >= right) & (t < right + 0.015), target, db)
         db = np.where((t >= left) & (t < right), curve, db)
-    return 10 ** (db * (0.5 if practice else 1.0) / 20)
+    return 10 ** (db * (0.9 if practice else 1.0) / 20)
+
+
+def piano_gain(event, samples, times, rate, practice=False):
+    """Support a sustained crescendo using the recorded note's slow decay profile."""
+    volume = gain(event, times, practice)
+    if len(times) < .55 * rate or 'expression' not in event:
+        return volume
+    ramps = event['expression'][1]
+    overlaps = [(max(left, times[0]), min(right, times[-1]))
+                for left, right, start, end in ramps if end > start]
+    active = [(a,b) for a,b in overlaps if b-a >= .35]
+    if not active:
+        return volume
+    # Average across stereo channels and 200 ms to avoid following individual cycles.
+    block = round(rate * .2)
+    count = len(times) // block
+    frames = samples[:count*block].reshape(count, -1)
+    power = np.mean(frames**2, axis=1)
+    levels = 10 * np.log10(np.maximum(power, 1e-12))
+    centers = times[0] + (np.arange(count) + .5) * block / rate
+    lift = np.zeros_like(times)
+    for a,b in active:
+        reference = np.interp(a, centers, levels)
+        loss = np.maximum.accumulate(np.where(centers >= a, np.maximum(0, reference-levels), 0))
+        # Limit both the slope and total boost. Hold through the natural release.
+        support = np.interp(np.minimum(times,b), centers, loss)
+        lift = np.maximum(lift, np.minimum(support, np.maximum(0, times-a)*14))
+    return volume * 10 ** (np.minimum(lift, 25) / 20)

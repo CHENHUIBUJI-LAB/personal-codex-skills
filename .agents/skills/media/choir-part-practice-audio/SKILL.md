@@ -2,7 +2,7 @@
 name: choir-part-practice-audio
 description: Extract requested choir parts from PDF, scanned or numbered scores, images, MusicXML, MXL, MuseScore, MIDI, or notation text, and create source-checked piano practice audio plus 1080p beat-synchronized dynamic-score videos. Choose combined harmony or separate divisi versions; research a reference tempo when no numerical tempo is printed. Use for learning from a score, not separating voices from a recording.
 metadata:
-  version: "2.2.1"
+  version: "2.3.0"
 ---
 
 # Choir Part Practice Audio
@@ -157,6 +157,14 @@ The standard page contains three systems in source staff order at 1440 × 1080 (
 Limit the header in every renderer, including custom adapters, to the title, author credits, silent metronome (current measure, meter and beat dots), page number and current part. Omit missing credits. Keep rehearsal instructions, entrance prompts, meter-change announcements, edition notes and mix descriptions out of the video. Preserve original musical directions on the staff. Inspect a meter change and a rest for stray captions.
 
 Use one shared score master and overlay the part name in the top margin of each video. Mux each part and the ensemble with its matching audio. Preserve `video-timeline.json` and the structured score. Remove the silent video master, page images, WAV, MIDI and temporary render directory after successful packaging.
+
+## Dynamics by voice
+
+Keep each staff and divisi branch on its own performed timeline. Apply its own envelope to the lead piano and to each quiet flute guide before mixing. Retain 90% of the written dB contrast in individual practice mixes and full contrast in the ensemble. Custom adapters must pass the originating event to `add_note` and use `piano_gain` on merged piano notes. Deduplicate unisons only when their envelopes agree. Use one gain calibration for the guide mix across the piece.
+
+Preserve `fp` as one attack with a rapid drop to piano. In `f < fp < fff`, build to the attack, drop, then grow from piano. Use explicit destinations first. For open wedges, scale the change by written duration and carry the reached level forward as described in [rendering-format.md](references/rendering-format.md). Support sustained piano crescendos with the bundled decay compensation. Preserve the natural release and avoid a second attack on ties.
+
+Check early and late RMS windows within a sustained note as well as the change between notes. Compare marked and adjacent unmarked stems at fixed gain, including a flute guide in a practice mix. Verify the decoded output separately. Report measured changes separately from programmed gain.
 
 ## Full practice pack mix
 
