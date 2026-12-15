@@ -1,8 +1,8 @@
 ---
 name: choir-part-practice-audio
-description: Extract requested choir parts from PDF, scanned or numbered scores, images, MusicXML, MXL, MuseScore, MIDI, or notation text, and create source-checked piano practice audio plus 1080p SATB dynamic-score videos. Choose combined harmony or separate divisi versions; research a reference tempo when no numerical tempo is printed. Use for learning from a score, not separating voices from a recording.
+description: Extract requested choir parts from PDF, scanned or numbered scores, images, MusicXML, MXL, MuseScore, MIDI, or notation text, and create source-checked piano practice audio plus 1080p beat-synchronized dynamic-score videos. Choose combined harmony or separate divisi versions; research a reference tempo when no numerical tempo is printed. Use for learning from a score, not separating voices from a recording.
 metadata:
-  version: "2.1.1"
+  version: "2.2.0"
 ---
 
 # Choir Part Practice Audio
@@ -15,9 +15,9 @@ Honor explicit part requests. Otherwise, without asking, deliver all written voc
 
 Unless the user asks otherwise, produce:
 
-- five 160 kbps MP3 files at the score's marked tempo: S, A, T, B and SATB;
-- five 1080p MP4 files using one shared SATB score picture and the matching audio;
-- the structured SATB event data and a measure-by-measure Markdown table;
+- one original-tempo 160 kbps MP3 per selected part plus the ensemble;
+- a matching 1080p MP4 per mix with a shared score, silent visual beats and track label;
+- the structured per-staff event data and a measure-by-measure Markdown table;
 - a short audit stating the selected staff/voice, performance order, and any unresolved readings.
 
 Use WAV, MIDI and page images as temporary quality-control artifacts and remove them after delivery unless the user asks to keep them. A slowdown is opt-in. When requested, render the extra MP3s at the chosen ratio and either reuse the shared score picture for differently timed videos or deliver audio only.
@@ -74,6 +74,12 @@ Only after this inventory is complete may the workflow choose extraction rules f
 For any measured score, also read [references/state-ledger.md](references/state-ledger.md), build a machine-readable clef/key/meter state ledger, and run `scripts/validate_score_state_ledger.py` before bulk pitch transcription. The ledger must census every system start and every internal double bar, repeat barline, explicit clef, key signature/cancellation, and meter mark. It must cover every printed measure exactly once with contiguous state spans. A global key-signature constant is forbidden unless the validated ledger proves that the key never changes. Embed the validated `state_spans` in the transcription JSON even if the renderer consumes already-resolved pitches.
 
 Generalize the process, not the constants. Lessons established by a successful score—whole-score reconnaissance, independent glyph-anchor calibration, explicit curve classification, and source-to-WAV delivery checks—are reusable invariants. Its fonts, offsets, staff indices, clefs, tunings, tempo values, measure numbers, number of vocal branches, and interpolation choices are not. Keep score-specific adapters and measurements with that task's outputs; never write them back into this reusable skill as title-specific exceptions.
+
+## Plan tracks from the source
+
+Before rendering, map every written staff, including late entries, additional singing lines, each piano hand and any independent body rhythm, to `tracks.json` in score order. Reconcile the staff census against both the ensemble mix and the solo list. Give sustained independent lines their own practice track. Use shared unisons and the divisi decision below for brief parallel splits. Include all written accompaniment exactly once in the ensemble, including fully instrumental measures. Preserve true ensemble rests.
+
+Read [references/dynamic-score-video.md](references/dynamic-score-video.md) for the track and clock contract and [references/rendering-format.md](references/rendering-format.md) for dynamics and sound events. Record source staff, printed endpoints, repeated occurrences and sound legends before encoding dynamics or effects. Verify the first attack after silence, each meter change, one marked and one adjacent unmarked line, and every effect type against decoded audio. Check for a single attack through sustained hairpins. Keep arrangement-specific mappings and text in the project.
 
 ## Select the requested vocal part
 
@@ -144,15 +150,15 @@ For more branches, non-440 tuning, microtonality, beat-local/non-linear tempo cu
 
 ## Dynamic-score video
 
-For a request that includes moving score video, read [references/dynamic-score-video.md](references/dynamic-score-video.md). Engrave all four vocal staves from the validated event data with Verovio. Do not place the cursor on a scan when the user asks for a uniform redrawn score.
+For a request that includes moving score video, read [references/dynamic-score-video.md](references/dynamic-score-video.md). Engrave the reviewed staff inventory from the validated event data with Verovio. Do not place the cursor on a scan when the user asks for a uniform redrawn score.
 
-The standard page contains three systems and four vocal staves per system at 1440 × 1080 (4:3) and 30 FPS. Put one blue cursor beneath the active system. Derive its position from the measure's printed span and elapsed performance time, then use monotone cubic interpolation within each system so uneven note spacing does not become cursor-speed stutter. Use `scripts/build_satb_pack.py` to create five original-tempo MP3s and five videos, or `scripts/render_dynamic_score.py` when the audio already exists.
+The standard page contains three systems in source staff order at 1440 × 1080 (4:3) and 30 FPS. Put one blue cursor beneath the active system. Derive its position from the measure's printed span and elapsed performance time, then use monotone cubic interpolation within each system so uneven note spacing does not become cursor-speed stutter. Always show the printed measure and silent accent-aware beat dots at the top, including through rests, intros and interludes. Use `scripts/build_satb_pack.py` for the reviewed original-tempo mixes and videos, or `scripts/render_dynamic_score.py` when the audio already exists.
 
 Use one shared score master and overlay the part name in the top margin of each video. Mux each part and the ensemble with its matching audio. Preserve `video-timeline.json` and the structured score. Remove the silent video master, page images, WAV, MIDI and temporary render directory after successful packaging.
 
-## Full SATB pack mix
+## Full practice pack mix
 
-For `build_satb_pack.py`, play the other three vocal parts throughout each part track with `rest_cues.py --continuous`. The flute peak is 5040/32768. Keep the piano foreground, preserve shared instrumental interludes and full-choir silence, and verify an overlap and a re-entry. Use the same mix for each MP3 and its video. Keep the ensemble free of flute. For a requested pure solo or rest-only guide, use the individual rendering workflow below.
+Use piano for the target and continuous quiet flute guides for the other singing lines (peak cap 5040/32768). Preserve written piano interludes. Body practice uses the marked sounds alone. Keep the ensemble free of flute guides. Use one audio mix per MP3 and its video. Retain original speed by default. Add no audible beat track.
 
 ## Long-rest ensemble cues
 

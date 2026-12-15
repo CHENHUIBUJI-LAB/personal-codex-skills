@@ -79,6 +79,52 @@ def pcm(path):
         return audio.reshape(-1, 2).mean(axis=1), file.getframerate()
 
 
+def check_performance():
+    from expression import gain, noise_voice
+    from parts import practice_plan
+    from rest_cues import add_note
+    from build_satb_pack import combined_stream
+
+    opening = score(*([dict(note="rest", beats=4)] * 8), dict(note="C4", beats=4))
+    opening['tempo_bpm'] = 70
+    opening["measures"].append(dict(number=10, time_signature="6/8", events=[dict(note="rest", beats=3)]))
+    events = render.flatten(opening, 0, 1)
+    clock = render.beat_clock(events)
+    assert len(clock) == 38 and clock[32]["strong"] and clock[32]["measure"] == 9
+    assert abs(clock[32]["start"] - 32*60/70) < 1e-7 and clock[32]["start"] == events[8]["start"]
+    assert clock[-1]["count"] == 2 and not clock[-1]["strong"]
+    percussion = score(dict(note="x", sound="clap", beats=4))
+    percussion["measures"][0]["clock_points"] = [[0,0], [2,2], [4,5]]
+    assert [b["start"] for b in render.beat_clock(render.flatten(percussion,0,1))] == [0,1,2,3.5]
+    for kind in ("clap", "stomp", "wind", "breath"):
+        sample = noise_voice(kind, .5, 48000, 17)
+        assert abs(sample).max() > .1 and sample[-1] == 0
+
+    lead = score(dict(note="C4", beats=4, dynamic="p", tie_to_next=True),
+                 dict(note="C4", beats=4), dict(note="D4", beats=4, dynamic="mf"))
+    adjacent = copy.deepcopy(lead)
+    adjacent["measures"][0]["events"][0].pop("dynamic")
+    lead["hairpins"] = [dict(start=[1,2], end=[3,0], direction="cresc")]
+    first, last = render.merge_ties(render.flatten(lead, 0, 1))
+    assert first["seconds"] == 8 and gain(last,8) == 1
+    assert gain(first,2) < gain(first,2,True) < gain(first,6)
+    assert gain(render.flatten(adjacent,0,1)[0], 6) == 1
+    buf = np.zeros(48000*8)
+    add_note(buf, 0, len(buf), first["midi"], "flute", 0, first)
+    assert abs(np.diff(buf)).max() < .1 and np.std(buf[-48000:]) > np.std(buf[:48000])
+    lead["hairpins"] = [dict(start=[1,1], end=[2,2], direction="dim")]
+    note = render.flatten(lead,0,1)[0]
+    assert gain(note,5) < gain(note,1) == gain(note,7)
+    chord = score(dict(notes=["C3","G3","E4","C5"], beats=4), role="piano")
+    assert len(combined_stream(chord)) == 4
+    split = score(dict(notes=["G4","D4"], beats=4))
+    parts = {"S":split, "D":opening, "P":percussion, "R":chord}
+    roles = dict(S="voice", D="voice", P="body", R="piano")
+    targets, ensemble = practice_plan(roles, {k:render.normalize_score(v) for k,v in parts.items()})
+    assert set(targets) == {"S1","S2","D","P"} and ensemble == "ALL"
+    print("PASS: visual clock, marked noise, dynamics, tied flute, part plan and piano chords")
+
+
 def main():
     tied = score({"note": "F3", "beats": 4, "tie_to_next": True},
                  {"note": "F3", "beats": 4})
@@ -195,7 +241,7 @@ def main():
         source.write_text(json.dumps(transitions), encoding="utf-8")
         output = subprocess.check_output(
             [sys.executable, str(Path(__file__).with_name("render_practice_pack.py")),
-             str(source), "--out-dir", str(root/"pack"), "--part", "女高音", "--stem", "demo"],
+             str(source), "--out-dir", str(root/"pack"), "--part", "女高音", "--stem", "demo", "--slow-ratio", ".75"],
             env={**os.environ, "PYTHONIOENCODING": "utf-8"},
         ).decode("utf-8")
         paths = [Path(p) for p in json.loads(output)["created"]]
@@ -294,4 +340,5 @@ def main():
 
 
 if __name__ == "__main__":
+    check_performance()
     main()

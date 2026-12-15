@@ -7,6 +7,7 @@ from pathlib import Path
 
 import numpy as np
 
+from expression import gain
 from render_variable_practice import SAMPLE_RATE as SR, flatten, has_divisi, merge_ties, normalize_score
 
 
@@ -41,7 +42,7 @@ def gaps(streams, minimum):
         yield start, end(streams[0][-1])
 
 
-def add_note(buffer, start, stop, midi, tone, offset):
+def add_note(buffer, start, stop, midi, tone, offset, event=None):
     t = np.arange(stop - start) / SR
     frequency = 440 * 2 ** ((midi - 69) / 12)
     phase = 2 * np.pi * frequency * (t + offset / SR)
@@ -52,6 +53,8 @@ def add_note(buffer, start, stop, midi, tone, offset):
             signal += weight * np.sin(harmonic * phase)
     attack = .025 if tone == "flute" else .055
     envelope = np.minimum(1, np.minimum(t / attack, t[::-1] / .035))
+    if event is not None:
+        signal *= gain(event, t + start / SR, practice=True)
     buffer[start:stop] += signal * envelope
 
 
@@ -106,7 +109,7 @@ def main():
                     key = (a, b, event["midi"])
                     if a < b and key not in notes:
                         notes.add(key)
-                        add_note(guide, a, b, event["midi"], args.tone, a - first)
+                        add_note(guide, a, b, event["midi"], args.tone, a - first, event)
     peak = float(np.max(np.abs(guide)))
     if not peak:
         print("No sounding cues; use solo.")

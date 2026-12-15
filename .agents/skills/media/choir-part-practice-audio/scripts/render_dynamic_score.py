@@ -1,9 +1,12 @@
-"""Render one shared 4:3 SATB score video to each requested practice track."""
+"""Render one shared 4:3 choir score video to each requested practice track."""
 
 from __future__ import annotations
 
 import argparse
 import bisect
+from functools import lru_cache
+from parts import load_parts, practice_plan
+from render_variable_practice import beat_clock, flatten
 import json
 import math
 import shutil
@@ -17,7 +20,6 @@ from choir_score import (
     SYSTEM_HEIGHT,
     SYSTEM_SPACING,
     SYSTEM_TOP,
-    VOICES,
     build_pages,
     font_path,
 )
@@ -126,11 +128,32 @@ def path_x(path: dict, time: float) -> float:
     )
 
 
+@lru_cache(maxsize=1)
+def header_font():
+    return ImageFont.truetype(font_path(), 28)
+
+
+def draw_beat(draw, pulse):
+    blue = (22, 96, 190)
+    ink = (24, 53, 88)
+    draw.text((575, 22), f"第 {pulse['measure']} 小节   {pulse['meter']}",
+              anchor='rm', font=header_font(), fill=ink)
+    spacing = min(37, 550 / pulse['count'])
+    for i in range(pulse['count']):
+        active = i+1 == pulse['beat']
+        x = 615 + i*spacing
+        radius = min(spacing*.42, (13 if i == 0 else 10) if active else (8 if i == 0 else 6))
+        color = (205, 79, 32) if active and pulse['strong'] else blue if active else (190,207,225)
+        draw.ellipse((x-radius,22-radius,x+radius,22+radius), fill=color,
+                     outline=ink if i == 0 else color, width=2)
+
+
 def frame_at(
     time: float,
     images: list[Image.Image],
     paths: list[dict],
     pointer: int,
+    pulse=None,
 ) -> tuple[Image.Image, int]:
     while (
         pointer + 1 < len(paths)
@@ -142,6 +165,8 @@ def frame_at(
     frame = images[int(position["page"])].convert("RGB")
     x, y = cursor_center(position)
     draw = ImageDraw.Draw(frame)
+    if pulse:
+        draw_beat(draw, pulse)
     draw.polygon(
         [(x, y + 3), (x - 7, y - 6), (x + 7, y - 6)],
         fill=CURSOR_COLOR,
@@ -155,6 +180,7 @@ def encode_master(
     paths: list[dict],
     output: Path,
     ffmpeg: Path,
+    clock: list[dict],
 ) -> None:
     duration = float(paths[-1]["end"])
     frame_count = math.ceil(duration * FPS)
@@ -195,11 +221,13 @@ def encode_master(
         stdin=subprocess.PIPE,
         stderr=subprocess.PIPE,
     )
+    starts = [b["start"] for b in clock]
     pointer = 0
     assert process.stdin is not None
     for frame_index in range(frame_count):
         time = frame_index / FPS
-        frame, pointer = frame_at(time, images, paths, pointer)
+        pulse = clock[bisect.bisect_right(starts, time + 1e-9) - 1]
+        frame, pointer = frame_at(time, images, paths, pointer, pulse)
         process.stdin.write(frame.tobytes())
     process.stdin.close()
     error = process.stderr.read().decode("utf-8", "replace")
@@ -208,12 +236,15 @@ def encode_master(
 
 
 def mux_audio(master: Path, audio: Path, output: Path, ffmpeg: Path) -> None:
-    labels = {"S": "女高 S", "A": "女低 A", "T": "男高 T", "B": "男低 B", "SATB": "合唱 SATB"}
-    label = labels[audio.stem]
+    labels = {"ALL": "合练", "S": "女高 S", "A": "女低 A", "T": "男高 T", "B": "男低 B", "SATB": "合唱 SATB"}
+    label = labels.get(audio.stem, audio.stem)
+    size = 33
+    while size > 10 and ImageFont.truetype(font_path(), size).getlength(label) > 188:
+        size -= 1
     badge = Image.new("RGB", (204, 48), "white")
     draw = ImageDraw.Draw(badge)
     draw.rounded_rectangle((2, 2, 201, 46), radius=10, fill=(24, 79, 137))
-    draw.text((102, 23), label, font=ImageFont.truetype(font_path(), 33), anchor="mm", fill="white")
+    draw.text((102, 23), label, font=ImageFont.truetype(font_path(), size), anchor="mm", fill="white")
     badge_path = master.with_suffix(".png")
     badge.save(badge_path)
     command = [
@@ -247,26 +278,27 @@ def mux_audio(master: Path, audio: Path, output: Path, ffmpeg: Path) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Render one shared SATB dynamic score to five audio tracks."
+        description="Render one shared SATB dynamic score to the selected audio tracks."
     )
     parser.add_argument("project", type=Path)
     parser.add_argument("--audio-dir", type=Path, required=True)
     parser.add_argument("--out-dir", type=Path, required=True)
     parser.add_argument("--ffmpeg")
-    parser.add_argument("--voices", default="S,A,T,B,SATB")
+    parser.add_argument("--voices")
     args = parser.parse_args()
 
     project = args.project.resolve()
     audio_dir = args.audio_dir.resolve()
     out_dir = args.out_dir.resolve()
-    voices = [
-        voice.strip().upper()
-        for voice in args.voices.split(",")
-        if voice.strip()
-    ]
-    allowed = {*VOICES, "SATB"}
-    if not voices or set(voices) - allowed:
-        raise ValueError("--voices may contain S, A, T, B and SATB")
+    roles, parts = load_parts(project)
+    targets, ensemble = practice_plan(roles, parts)
+    allowed = [*targets, ensemble]
+    voices = [v.strip() for v in args.voices.split(',')] if args.voices else allowed
+    case_map = {v.casefold(): v for v in allowed}
+    voices = [case_map.get(v.casefold(), v) for v in voices]
+    if set(voices) - set(allowed):
+        raise ValueError(f"Choose voices from {allowed}")
+    clock = beat_clock(flatten(next(iter(parts.values())), 0, 1))
     outputs = []
     for voice in voices:
         audio = audio_dir / f"{voice}.mp3"
@@ -274,7 +306,7 @@ def main() -> None:
             raise FileNotFoundError(audio)
         outputs.append((voice, audio, out_dir / f"{voice}.mp4"))
 
-    images, keyframes = build_pages(project)
+    images, keyframes = build_pages(project, (roles, parts))
     if not keyframes or keyframes[-1]["time"] <= 0:
         raise ValueError("The score produced no positive video duration")
     paths = prepare_paths(keyframes)
@@ -283,7 +315,7 @@ def main() -> None:
 
     with tempfile.TemporaryDirectory(prefix=".score-video-", dir=out_dir) as temp:
         master = Path(temp) / "master.mp4"
-        encode_master(images, paths, master, ffmpeg)
+        encode_master(images, paths, master, ffmpeg, clock)
         timeline_path = project / "video-timeline.json"
         prior_videos = []
         if timeline_path.is_file():
@@ -303,6 +335,7 @@ def main() -> None:
             "pages": len(images),
             "systems_per_page": 3,
             "keyframes": keyframes,
+            "clock": clock,
             "videos": sorted(set(prior_videos) | set(generated_videos)),
         }
         timeline_path.write_text(

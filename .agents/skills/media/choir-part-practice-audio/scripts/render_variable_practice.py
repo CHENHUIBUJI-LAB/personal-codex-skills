@@ -10,6 +10,7 @@ from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
+from expression import SOUNDS, attach_dynamics, noise_voice, gain
 
 
 SAMPLE_RATE = 48_000
@@ -121,7 +122,12 @@ def normalize_score(score: dict) -> dict:
             if ("note" in event) == ("notes" in event):
                 raise ValueError(f"m{number}: supply exactly one of note or notes")
             pitches = event.get("notes", [event.get("note")])
-            if not isinstance(pitches, list) or not 1 <= len(pitches) <= 2:
+            if score.get('role') == 'piano' and 'notes' in event:
+                if not isinstance(pitches, list) or not pitches or any(p in ('rest','x') for p in pitches):
+                    raise ValueError('Expected a nonempty pitched piano chord')
+                if any(isinstance(event.get(k), (list,dict)) for k in ('tie_to_next','tie_from_prev')):
+                    raise ValueError('Separate independently tied piano notes into layers')
+            elif not isinstance(pitches, list) or not 1 <= len(pitches) <= 2:
                 raise ValueError(f"m{number}: this renderer supports one or two branches")
             for pitch in pitches:
                 if pitch not in ("rest", "x"):
@@ -166,11 +172,52 @@ def normalize_score(score: dict) -> dict:
     return score
 
 
+def at_beat(events, beat):
+    for e in events:
+        delta = beat - e['beat']
+        if -1e-8 <= delta <= e['beats'] + 1e-8:
+            if delta <= 1e-8:
+                return e['start']
+            if e.get('clock_points'):
+                offsets, times = zip(*e['clock_points'])
+                return float(e['bar_start'] + np.interp(beat, offsets, times))
+            bpm = e['tempo_bpm'] + (e['end_bpm']-e['tempo_bpm'])*delta/e['beats']
+            return e['start'] + elapsed_seconds(delta, e['tempo_bpm'], bpm, 1)*e['fermata_factor']
+    raise ValueError(f'Beat {beat} outside performed measure')
+
+
+def beat_clock(events):
+    from itertools import groupby
+    clock = []
+    for occurrence, group in groupby(events, key=lambda e: e['occurrence']):
+        bar = list(group)
+        first = bar[0]
+        count, unit = map(int, first['meter'].split('/'))
+        groups = first['beat_groups'] or ([3]*(count//3) if unit == 8 and count >= 6 and count%3 == 0 else [1]*count)
+        if sum(groups) != count or any(g <= 0 for g in groups):
+            raise ValueError('Invalid beat grouping')
+        length = sum(e['beats'] for e in bar)
+        offset = first['pickup_offset']
+        if offset < 0 or offset + length > count*4/unit + 1e-7:
+            raise ValueError('Invalid pickup offset')
+        position = -offset
+        for index, size in enumerate(groups):
+            if position >= length-1e-8:
+                break
+            if position + size*4/unit > 1e-8:
+                clock.append(dict(start=at_beat(bar, max(0,position)), measure=first['measure'],
+                                  occurrence=occurrence, meter=first['meter'], beat=index+1,
+                                  count=len(groups), strong=index==0 and position>=0))
+            position += size*4/unit
+    return clock
+
+
 def flatten(score: dict, branch: int, ratio: float) -> list[dict]:
     score = normalize_score(score)
     if branch not in (0, 1):
         raise ValueError("branch must be 0 or 1")
     output: list[dict] = []
+    bars = {}
     current_time = 0.0
     by_number = {m["number"]: m for m in score["measures"]}
     for occurrence, number in enumerate(score["performance_order"], 1):
@@ -179,6 +226,17 @@ def flatten(score: dict, branch: int, ratio: float) -> list[dict]:
         total_beats = sum(float(e["beats"]) for e in events)
         start_bpm = float(measure.get("tempo_bpm", score.get("tempo_bpm", 72)))
         end_bpm = float(measure.get("tempo_end_bpm", start_bpm))
+        bar_start = current_time
+        points = measure.get('clock_points')
+        if points:
+            if (list(points[0]) != [0, 0] or abs(points[-1][0]-total_beats)>1e-7
+                    or any(not math.isfinite(x) for pair in points for x in pair)
+                    or any(a>=b or t>=u for (a,t),(b,u) in zip(points, points[1:]))):
+                raise ValueError(f'm{number}: expected increasing quarter/second pairs spanning the bar')
+            points = [(q, t/ratio) for q,t in points]
+            offsets, times = zip(*points)
+        elif 'ritard_start' in measure or 'tempo_change_quarter_offset' in measure:
+            raise ValueError(f'm{number}: supply reviewed clock_points for within-bar tempo changes')
         beat_cursor = 0.0
         for event_index, event in enumerate(events):
             beats = float(event["beats"])
@@ -189,6 +247,17 @@ def flatten(score: dict, branch: int, ratio: float) -> list[dict]:
             seconds = elapsed_seconds(beats, bpm0, bpm1, ratio)
             seconds *= event["fermata_factor"]
             item = dict(event)
+            if points:
+                seconds = float(np.interp(beat_cursor+beats, offsets, times) - np.interp(beat_cursor, offsets, times))
+                item.update(clock_points=points, bar_start=bar_start)
+            if score.get('role') == 'piano' and 'notes' in event:
+                item['piano_chord'] = [pitch_to_midi(p) for p in event['notes']]
+            item['dynamic'] = branch_value(event, 'dynamic', branch, None)
+            kind = event.get('sound', event.get('kind'))
+            if event.get('note') == 'x' and kind in SOUNDS:
+                item['sound'] = SOUNDS[kind]
+            elif 'sound' in event or kind in SOUNDS:
+                raise ValueError('Use note x and a supported non-pitched sound')
             for key in ("tie_to_next", "tie_from_prev", "slur_to_next", "slur_from_prev", "staccato"):
                 item[key] = bool(branch_value(event, key, branch, False))
             for connector in ("tie", "slur"):
@@ -208,11 +277,16 @@ def flatten(score: dict, branch: int, ratio: float) -> list[dict]:
                 ticks=round((current_time + seconds) * 2 * TICKS_PER_QUARTER)
                       - round(current_time * 2 * TICKS_PER_QUARTER),
                 midi=event_pitch(event, branch),
-                tempo_bpm=bpm0 * ratio,
+                tempo_bpm=bpm0 * ratio, end_bpm=bpm1 * ratio,
+                meter=measure['time_signature'], beat_groups=measure.get('beat_groups'),
+                pickup_offset=measure.get('pickup_offset', 0),
             )
+            bars.setdefault(occurrence, []).append(item)
             output.append(item)
             current_time += seconds
             beat_cursor += beats
+    attach_dynamics(output, score.get('hairpins', []), branch,
+                    lambda occurrence, beat: at_beat(bars[occurrence], beat))
     connect_events(output)
     return output
 
@@ -248,6 +322,8 @@ def merge_ties(events: list[dict]) -> list[dict]:
             and event["midi"] == merged[-1]["midi"]
             and event["midi"] is not None
         ):
+            if event.get('piano_chord') != merged[-1].get('piano_chord'):
+                raise ValueError('Split partially tied piano chords into layers')
             merged[-1]["seconds"] += event["seconds"]
             merged[-1]["ticks"] += event["ticks"]
             merged[-1]["tie_to_next"] = event.get("tie_to_next", False)
@@ -378,7 +454,7 @@ def add_studio_ambience(audio: np.ndarray) -> np.ndarray:
     return output
 
 
-def render_wav(events: list[dict], path: Path) -> None:
+def render_wav(events: list[dict], path: Path, *, practice=True, guides=()) -> None:
     end_time = max((e["start"] + e["seconds"] for e in events), default=0) + 0.12
     audio = np.zeros((round(end_time * SAMPLE_RATE), 2), dtype=np.float64)
     for event in events:
@@ -386,7 +462,10 @@ def render_wav(events: list[dict], path: Path) -> None:
             continue
         start = round(event["start"] * SAMPLE_RATE)
         if event.get("unpitched") or event.get("note") == "x":
-            click = synth_click(min(event["seconds"], 0.12))
+            if event.get('sound'):
+                click = noise_voice(event['sound'], event['seconds'], SAMPLE_RATE, start)
+            else:
+                click = synth_click(min(event["seconds"], 0.12))
             sound = np.repeat(click[:, None], 2, axis=1)
         elif event["midi"] is not None:
             slur_out = bool(event.get("slur_to_next"))
@@ -401,12 +480,29 @@ def render_wav(events: list[dict], path: Path) -> None:
         else:
             continue
         stop = min(len(audio), start + len(sound))
-        audio[start:stop] += sound[: stop - start]
+        if event.get('sound') in ('wind','breath'):
+            times = np.arange(start, stop) / SAMPLE_RATE
+            volume = np.broadcast_to(gain(event, times, practice), times.shape)[:, None]
+        else:
+            volume = gain(event, event['start'], practice)
+        audio[start:stop] += sound[: stop - start] * volume
     audio = stereo_width(audio)
     rms = float(np.sqrt(np.mean(audio * audio))) if len(audio) else 0.0
     if rms:
         audio *= .148 / rms
     audio = add_studio_ambience(audio)
+    if guides:
+        from rest_cues import add_note
+        guide = np.zeros(len(audio), dtype=np.float32)
+        for e in guides:
+            if e['midi'] is None:
+                continue
+            first = round(e['start'] * SAMPLE_RATE)
+            duration = e['seconds'] * (.55 if e.get('staccato') else 1)
+            last = min(len(audio), first + round(duration * SAMPLE_RATE))
+            add_note(guide, first, last, e['midi'], 'flute', 0, e)
+        limit = max(1, float(np.max(abs(guide))))
+        audio += guide[:, None] * (5040 / 32768 / limit)
     peak = float(np.max(np.abs(audio))) if len(audio) else 0.0
     if peak > .95:
         audio *= .95 / peak
@@ -536,7 +632,7 @@ def combine_branches(streams: list[list[dict]]) -> list[dict]:
         for original in events:
             event = dict(original, channel=channel)
             key = (round(event["start"] * SAMPLE_RATE), event["midi"],
-                   bool(event.get("unpitched")), bool(event.get("staccato")))
+                   event.get("sound"), bool(event.get("unpitched")), bool(event.get("staccato")))
             previous = unique.get(key)
             if previous is None or event["seconds"] > previous["seconds"]:
                 unique[key] = event
@@ -551,10 +647,10 @@ def main() -> None:
     parser.add_argument("--part", help="Selected vocal-part label (default: JSON part, or 'part')")
     parser.add_argument("--divisi-mode", choices=("auto", "combined", "separate"),
                         help="Divisi delivery (default: JSON divisi_mode, or auto)")
-    parser.add_argument("--slow-ratio", type=float, default=0.75)
+    parser.add_argument("--slow-ratio", type=float)
     parser.add_argument("--no-slow", action="store_true")
     args = parser.parse_args()
-    if not 0.25 <= args.slow_ratio < 1.0:
+    if args.slow_ratio is not None and not 0.25 <= args.slow_ratio < 1.0:
         raise ValueError("--slow-ratio must be in [0.25, 1.0)")
     score = normalize_score(json.loads(args.json_path.read_text(encoding="utf-8-sig")))
     out_dir = args.out_dir or args.json_path.parent
@@ -572,7 +668,7 @@ def main() -> None:
     prepared = []
     for branch, label in branches:
         speeds = [(1.0, "original")]
-        if not args.no_slow:
+        if args.slow_ratio is not None and not args.no_slow:
             speeds.append((args.slow_ratio, f"slow-{round(args.slow_ratio*100)}pct"))
         for ratio, suffix in speeds:
             if branch is None:

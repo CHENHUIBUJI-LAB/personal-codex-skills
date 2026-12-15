@@ -70,7 +70,7 @@ def main() -> None:
     )
     parser.add_argument("json_path", type=Path)
     parser.add_argument("--out-dir", type=Path, default=None)
-    parser.add_argument("--slow-ratio", type=float, default=0.75)
+    parser.add_argument("--slow-ratio", type=float)
     parser.add_argument("--no-slow", action="store_true")
     parser.add_argument("--stem", help="Output basename (default: input filename)")
     parser.add_argument("--part", help="Selected vocal-part label (default: JSON part, or 'part')")
@@ -88,15 +88,16 @@ def main() -> None:
     tempo = float(score.get("tempo_bpm", 72))
     if tempo <= 0:
         raise ValueError("tempo_bpm must be positive")
-    if not args.no_slow and not 0.25 <= args.slow_ratio < 1.0:
+    if args.slow_ratio is not None and not args.no_slow and not 0.25 <= args.slow_ratio < 1.0:
         raise ValueError("--slow-ratio must be at least 0.25 and less than 1.0")
 
     out_dir = (args.out_dir or source.parent).resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
     renderer = renderer_path()
     renderer_python = find_renderer_python(args.python)
-    command = [renderer_python, str(renderer), str(source), "--out-dir", str(out_dir),
-               "--slow-ratio", str(args.slow_ratio)]
+    command = [renderer_python, str(renderer), str(source), "--out-dir", str(out_dir)]
+    if args.slow_ratio is not None:
+        command.extend(["--slow-ratio", str(args.slow_ratio)])
     if args.no_slow:
         command.append("--no-slow")
     if args.stem:

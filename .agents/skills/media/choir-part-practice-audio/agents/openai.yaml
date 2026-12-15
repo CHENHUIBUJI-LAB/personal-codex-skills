@@ -1,4 +1,4 @@
 interface:
   display_name: "Choir Part Practice Audio"
-  short_description: "SATB piano practice and dynamic score video"
-  default_prompt: "Use $choir-part-practice-audio to make original-tempo piano practice MP3s and matching dynamic-score videos for my choir parts, with a shared engraved SATB score and verified source reading."
+  short_description: "Score-based choir practice and silent visual beats"
+  default_prompt: "Use $choir-part-practice-audio to make original-tempo piano practice MP3s and matching dynamic-score videos for my choir parts, with a shared engraved score with visual beats and verified source reading."

@@ -12,7 +12,8 @@ from pathlib import Path
 import resvg_py
 import verovio
 from PIL import Image, ImageDraw, ImageFont
-from render_variable_practice import flatten, normalize_score
+from render_variable_practice import flatten
+from parts import load_parts
 
 VOICES = "SATB"
 XML_ID = "{http://www.w3.org/XML/1998/namespace}id"
@@ -32,13 +33,10 @@ DURATIONS = {
 }
 
 
-def load_project(folder: Path) -> tuple[dict, set[int], dict[int, dict]]:
-    parts = {
-        voice: normalize_score(
-            json.loads((folder / f"{voice}.json").read_text(encoding="utf-8-sig"))
-        )
-        for voice in VOICES
-    }
+def load_project(folder: Path, loaded=None) -> tuple[dict, set[int], dict[int, dict]]:
+    roles, parts = loaded or load_parts(folder)
+    if not (folder / 'tracks.json').exists() and any(r == 'voice' for r in roles.values()):
+        parts = {k:v for k,v in parts.items() if roles[k] == 'voice'}
     ledger = json.loads((folder / "ledger.json").read_text(encoding="utf-8-sig"))
     breaks = {system["start_measure"] for system in ledger["systems"]}
     states = {
@@ -83,18 +81,16 @@ def clef_attrs(token: str) -> dict[str, str]:
     return attrs
 
 
-def source_signature(state: dict) -> dict:
+def source_signature(state: dict, count=len(VOICES)) -> dict:
     clefs = state["clef"].split("/")
     return {
         "meter": state["meter"],
         "keysig": key_signature(state["key_signature"]),
-        "clefs": clefs if len(clefs) == len(VOICES) else None,
+        "clefs": clefs if len(clefs) == count else None,
     }
 
 
 def add_staff_group(parent: ET.Element, clefs: list[str]) -> None:
-    if len(clefs) != len(VOICES):
-        raise ValueError(f"Expected four vocal clefs, found {clefs}")
     group = ET.SubElement(parent, "staffGrp", {"bar.thru": "true"})
     for number, clef in enumerate(clefs, 1):
         ET.SubElement(
@@ -198,6 +194,10 @@ def add_layer_events(
         else:
             beam = None
 
+        if event.get('note') == 'x':
+            location = event.get('loc', {'clap': 8, 'stomp': 0}.get(event.get('sound'), 4))
+            ET.SubElement(parent, 'note', {XML_ID: name, 'loc': str(location), 'head.shape': 'x', **attrs})
+            continue
         pitches = event.get("notes") or [event["note"]]
         if len(pitches) > 1:
             parent = ET.SubElement(parent, "chord", {XML_ID: name, **attrs})
@@ -252,6 +252,7 @@ def add_measure(
     occurrence: int,
     state: dict,
     streams: dict[tuple[int, str], list[dict]],
+    voices=VOICES,
 ) -> tuple[ET.Element, list[tuple[str, str]]]:
     measure = ET.SubElement(
         section,
@@ -259,7 +260,7 @@ def add_measure(
         {XML_ID: f"m{occurrence}", "n": str(number)},
     )
     links: list[tuple[str, str]] = []
-    for staff_number, voice in enumerate(VOICES, 1):
+    for staff_number, voice in enumerate(voices, 1):
         layer = ET.SubElement(
             ET.SubElement(measure, "staff", n=str(staff_number)),
             "layer",
@@ -278,7 +279,7 @@ def add_measure(
 
 
 def build_mei(parts: dict, breaks: set[int], states: dict) -> tuple[ET.Element, dict]:
-    order = parts["S"]["performance_order"]
+    order = next(iter(parts.values()))["performance_order"]
     for voice, part in parts.items():
         if part["performance_order"] != order:
             raise ValueError(f"Performance order differs for {voice}")
@@ -310,12 +311,9 @@ def build_mei(parts: dict, breaks: set[int], states: dict) -> tuple[ET.Element, 
     )
     root.set("xmlns", "http://www.music-encoding.org/ns/mei")
     score = root.find(".//score")
-    initial = source_signature(states[order[0]])
-    initial["clefs"] = next(
-        signature["clefs"]
-        for number in order
-        if (signature := source_signature(states[number]))["clefs"]
-    )
+    initial = source_signature(states[order[0]], len(parts))
+    if initial['clefs'] is None:
+        raise ValueError('Match the initial ledger clefs to the displayed staff inventory')
     score_def = ET.SubElement(score, "scoreDef", signature_attrs(initial))
     add_staff_group(score_def, initial["clefs"])
     active = initial
@@ -325,9 +323,11 @@ def build_mei(parts: dict, breaks: set[int], states: dict) -> tuple[ET.Element, 
         if occurrence > 1 and number in breaks:
             ET.SubElement(section, "sb")
         state = states[number]
-        signature = source_signature(state)
+        signature = source_signature(state, len(parts))
+        if any(streams[occurrence, v][0]['meter'] != signature['meter'] for v in parts):
+            raise ValueError(f'Meter mismatch between the ledger and audio at m{number}')
         if signature["clefs"] is None:
-            signature["clefs"] = active["clefs"]
+            raise ValueError(f"Check clef count for the displayed staves at m{number}")
         changed = {
             key: value
             for key, value in signature_attrs(signature).items()
@@ -342,7 +342,7 @@ def build_mei(parts: dict, breaks: set[int], states: dict) -> tuple[ET.Element, 
         active = signature
 
         measure, links = add_measure(
-            section, number, occurrence, state, streams
+            section, number, occurrence, state, streams, parts
         )
         if meter_changed:
             count, unit = signature["meter"].split("/")
@@ -411,14 +411,14 @@ def darken_ink(system: ET.Element) -> None:
         number.clear()
 
 
-def system_images(svg: str):
+def system_images(svg: str, count=len(VOICES)):
     root = ET.fromstring(svg.replace(' xmlns="http://www.w3.org/2000/svg"', ""))
     definitions = ET.tostring(root.find("defs"), encoding="unicode")
     for system in root.findall('.//g[@class="system"]'):
         measures = system.findall('g[@class="measure"]')
         staves = measures[0].findall('g[@class="staff"]')
-        if len(staves) != len(VOICES):
-            raise ValueError("Expected four vocal staves in the engraved system")
+        if len(staves) != count:
+            raise ValueError("Engraved staff count differs from inventory")
         staff_y = [staff_line(staff)[1] for staff in staves]
         width = staff_line(measures[-1].find('g[@class="staff"]'))[2] + 40
         top = staff_y[0] - 790
@@ -459,12 +459,12 @@ def font_path() -> str:
     raise FileNotFoundError("A font covering the score lyrics was not found")
 
 
-def measure_clock(streams: dict, occurrence: int) -> tuple[float, float]:
-    first = streams[occurrence, "S"][0]
-    last = streams[occurrence, "S"][-1]
+def measure_clock(streams: dict, occurrence: int, voices=VOICES) -> tuple[float, float]:
+    first = streams[occurrence, next(iter(voices))][0]
+    last = streams[occurrence, next(iter(voices))][-1]
     start = first["start"]
     end = last["start"] + last["seconds"]
-    for voice in VOICES:
+    for voice in voices:
         events = streams[occurrence, voice]
         tail = events[-1]
         if (
@@ -477,8 +477,8 @@ def measure_clock(streams: dict, occurrence: int) -> tuple[float, float]:
     return start, end
 
 
-def build_pages(project: Path) -> tuple[list[Image.Image], list[dict]]:
-    parts, breaks, states = load_project(project)
+def build_pages(project: Path, loaded=None) -> tuple[list[Image.Image], list[dict]]:
+    parts, breaks, states = load_project(project, loaded)
     svgs, streams = render_svgs(parts, breaks, states)
     label_font = ImageFont.truetype(font_path(), 20)
     lyric_font = ImageFont.truetype(font_path(), 19)
@@ -488,7 +488,7 @@ def build_pages(project: Path) -> tuple[list[Image.Image], list[dict]]:
     system_index = 0
 
     for svg in svgs:
-        for image, measures, staff_y, x_scale, y_scale in system_images(svg):
+        for image, measures, staff_y, x_scale, y_scale in system_images(svg, len(parts)):
             row = system_index % SYSTEMS_PER_PAGE
             if row == 0:
                 page = Image.new("L", (SCORE_WIDTH, SCORE_HEIGHT), "white")
@@ -502,9 +502,9 @@ def build_pages(project: Path) -> tuple[list[Image.Image], list[dict]]:
                     f"Engraved system {system_index + 1} has no measure identifier"
                 )
             first_occurrence = int(measures[0].get(SVG_ID)[1:])
-            first_measure = streams[first_occurrence, "S"][0]["measure"]
+            first_measure = streams[first_occurrence, next(iter(parts))][0]["measure"]
             page_draw.text((12, y + 1), str(first_measure), font=label_font, fill=90)
-            for voice, line_y in zip(VOICES, staff_y):
+            for voice, line_y in zip(parts, staff_y):
                 page_draw.text(
                     (18, y + line_y + round(360 * y_scale)),
                     voice,
@@ -517,8 +517,8 @@ def build_pages(project: Path) -> tuple[list[Image.Image], list[dict]]:
                 occurrence = int(measure.get(SVG_ID)[1:])
                 nodes = {node.get(SVG_ID): node for node in measure.iter()}
                 left, _, right, _ = staff_line(measure.find('g[@class="staff"]'))
-                start, end = measure_clock(streams, occurrence)
-                for voice, line_y in zip(VOICES, staff_y):
+                start, end = measure_clock(streams, occurrence, parts)
+                for voice, line_y in zip(parts, staff_y):
                     for event in streams[occurrence, voice]:
                         if event.get("lyric"):
                             x = glyph_x(nodes[event["name"]])
