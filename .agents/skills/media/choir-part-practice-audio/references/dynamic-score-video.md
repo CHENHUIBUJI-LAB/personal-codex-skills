@@ -25,6 +25,8 @@ Keep these fields separate from playback fields so the audio renderer cannot sil
 
 ## Visual contract
 
+Only five header fields are allowed, also in custom renderers. Use the first staff’s `title` and `author` (fallback `composer`), the silent metronome including current measure and meter, current/total pages and the selected part. Use concise source credits. Omit unavailable metadata. Keep instructions and explanatory captions off the frame, including at entries and meter changes. Preserve the source notation and lyrics.
+
 - 1440 × 1080 pixels (4:3), 30 frames per second.
 - Three systems per page. Check lyrics and staff clearance on the densest system.
 - The top line shows printed measure, meter and silent beats. The active downbeat is orange with a dark rim, other active beats blue. Derive `clock` from `flatten` before merging ties. Keep walking through silence. Compound 6/8, 9/8 and 12/8 group by threes. Override with measure `beat_groups` in denominator units, e.g. `[2,3]` in 5/8. Use `pickup_offset` in quarters for missing leading time in an incomplete bar.

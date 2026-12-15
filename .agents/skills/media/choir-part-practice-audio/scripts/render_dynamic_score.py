@@ -133,15 +133,37 @@ def header_font():
     return ImageFont.truetype(font_path(), 28)
 
 
+def page_headers(images, score):
+    title = score.get("title") or ""
+    author = score.get("author") or score.get("composer") or ""
+    for number, page in enumerate(images, 1):
+        draw = ImageDraw.Draw(page)
+        x = 16
+        for text, size, width in [(title, 28, 300), (author, 20, 205)]:
+            if not text:
+                continue
+            text = " ".join(text.split())
+            font = ImageFont.truetype(font_path(), size)
+            while font.getlength(text) > width and size > 16:
+                size -= 1
+                font = ImageFont.truetype(font_path(), size)
+            if font.getlength(text) > width:
+                raise ValueError("Use shorter source credits for the video header")
+            draw.text((x, 22), text, font=font, fill=40, anchor="lm")
+            x += round(font.getlength(text)) + 16
+        draw.text((1168, 22), f"{number} / {len(images)}", font=header_font(),
+                  fill=70, anchor="rm")
+
+
 def draw_beat(draw, pulse):
     blue = (22, 96, 190)
     ink = (24, 53, 88)
-    draw.text((575, 22), f"第 {pulse['measure']} 小节   {pulse['meter']}",
+    draw.text((780, 22), f"第 {pulse['measure']} 小节   {pulse['meter']}",
               anchor='rm', font=header_font(), fill=ink)
-    spacing = min(37, 550 / pulse['count'])
+    spacing = min(37, 235 / pulse['count'])
     for i in range(pulse['count']):
         active = i+1 == pulse['beat']
-        x = 615 + i*spacing
+        x = 811 + i*spacing
         radius = min(spacing*.42, (13 if i == 0 else 10) if active else (8 if i == 0 else 6))
         color = (205, 79, 32) if active and pulse['strong'] else blue if active else (190,207,225)
         draw.ellipse((x-radius,22-radius,x+radius,22+radius), fill=color,
@@ -309,6 +331,7 @@ def main() -> None:
     images, keyframes = build_pages(project, (roles, parts))
     if not keyframes or keyframes[-1]["time"] <= 0:
         raise ValueError("The score produced no positive video duration")
+    page_headers(images, next(iter(parts.values())))
     paths = prepare_paths(keyframes)
     out_dir.mkdir(parents=True, exist_ok=True)
     ffmpeg = find_ffmpeg(args.ffmpeg)

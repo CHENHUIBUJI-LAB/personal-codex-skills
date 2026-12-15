@@ -154,6 +154,8 @@ For a request that includes moving score video, read [references/dynamic-score-v
 
 The standard page contains three systems in source staff order at 1440 × 1080 (4:3) and 30 FPS. Put one blue cursor beneath the active system. Derive its position from the measure's printed span and elapsed performance time, then use monotone cubic interpolation within each system so uneven note spacing does not become cursor-speed stutter. Always show the printed measure and silent accent-aware beat dots at the top, including through rests, intros and interludes. Use `scripts/build_satb_pack.py` for the reviewed original-tempo mixes and videos, or `scripts/render_dynamic_score.py` when the audio already exists.
 
+Limit the header in every renderer, including custom adapters, to the title, author credits, silent metronome (current measure, meter and beat dots), page number and current part. Omit missing credits. Keep rehearsal instructions, entrance prompts, meter-change announcements, edition notes and mix descriptions out of the video. Preserve original musical directions on the staff. Inspect a meter change and a rest for stray captions.
+
 Use one shared score master and overlay the part name in the top margin of each video. Mux each part and the ensemble with its matching audio. Preserve `video-timeline.json` and the structured score. Remove the silent video master, page images, WAV, MIDI and temporary render directory after successful packaging.
 
 ## Full practice pack mix
