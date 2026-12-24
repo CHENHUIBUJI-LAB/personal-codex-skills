@@ -1,0 +1,4 @@
+interface:
+  display_name: "KimDrop 手机相册审核"
+  short_description: "在 Edge 中逐批查看 iPhone 照片，勾选临时截图供复核"
+  default_prompt: "使用 $kimdrop-photo-review 在 Edge 查看 KimDrop 全图库，勾选外卖和临时导航截图，留给我审核，不删除。"

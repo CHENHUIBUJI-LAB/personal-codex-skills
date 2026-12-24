@@ -10,6 +10,7 @@
 | 学术与写作 | [`remote-cluster-workflow`](.agents/skills/academic/remote-cluster-workflow/SKILL.md) | SSH 和集群任务；连接配置、密钥与权限各机独立。 |
 | 学术与写作 | [`aigc-multi-detector`](.agents/skills/academic/aigc-multi-detector/SKILL.md) | 对比第三方检测结果；必须确认允许把该稿件发给相应站点。 |
 | 学术与写作 | [`artifact-template-prepare-report-ppt`](.agents/skills/academic/artifact-template-prepare-report-ppt/SKILL.md) | 按个人汇报模板制作科研 PPT、可编辑示意图和组会讲稿；真实汇报稿不入库。 |
+| 摄影 | [`kimdrop-photo-review`](.agents/skills/photography/kimdrop-photo-review/SKILL.md) | Edge 连接 iPhone 的 KimDrop，筛选临时截图并勾选供复核；可用 Pillow 生成缩略图索引。 |
 | 摄影 | [`photo-color-grading`](.agents/skills/photography/photo-color-grading/SKILL.md) | 静态照片局部调色、原尺寸交付和个人审美案例迭代；Windows 无损导出依赖 PowerShell 7 与 ExifTool，素材不入库。 |
 | 摄影 | [`video-color-grading`](.agents/skills/photography/video-color-grading/SKILL.md) | 相机原片逐镜精调、镜头匹配和动态验收，交付电影感 Rec.709；LUT、模型和媒体不入库。 |
 | 摄影 | [`fduc-mobile-cloud`](.agents/skills/photography/fduc-mobile-cloud/SKILL.md) | FDUC 摄制组异地收片和双盘交付；依赖已登录的 Windows 客户端及群权限。 |
